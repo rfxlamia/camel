@@ -17,7 +17,7 @@ const task = (
 		id,
 		key: `CA-${id}`,
 		title: `Task ${id}`,
-		source: "tracker",
+		columnId: null,
 		startDate: start,
 		endDate: end,
 		status: { category: "backlog" },
@@ -56,7 +56,7 @@ describe("findConflicts", () => {
 
 	it("runs a board card from its start date to its due date", () => {
 		const card = task(1, "2026-12-01", null, {
-			source: "board",
+			columnId: 1,
 			dueDate: "2026-12-10",
 		});
 		expect(conflicts(card, task(2, "2026-12-10"))).toBe(1);

@@ -89,7 +89,6 @@ export function registerMutationScenarios(): void {
 
 		expect(response.status).toBe(200);
 		expect(response.body).toMatchObject({
-			source: "board",
 			key: "AT-18",
 			status: { slot: "done" },
 			columnId: fixtures.atlas.doneColumnId,
@@ -140,7 +139,7 @@ export function registerMutationScenarios(): void {
 
 		expect(response.status).toBe(200);
 		expect(response.body).toMatchObject({
-			source: "tracker",
+			columnId: null,
 			key: "OR-4",
 			status: { slot: "done" },
 		});
@@ -185,7 +184,10 @@ export function registerMutationScenarios(): void {
 			.post(`/api/my-work/${ATLAS_ID}/board/AT-18/done`)
 			.send({ version: fixtures.atlasBoard.version });
 		expect(boardRetry.status).toBe(200);
-		expect(boardRetry.body).toMatchObject({ source: "board", key: "AT-18" });
+		expect(boardRetry.body).toMatchObject({
+			columnId: expect.any(Number),
+			key: "AT-18",
+		});
 		expect(
 			await query("SELECT id FROM card_events WHERE card_id = $1", [
 				fixtures.atlasBoard.id,
@@ -200,7 +202,7 @@ export function registerMutationScenarios(): void {
 			.post(`/api/my-work/${ORBIT_ID}/tracker/OR-4/done`)
 			.send({ version: fixtures.orbitTracker.version });
 		expect(trackerRetry.status).toBe(200);
-		expect(trackerRetry.body).toMatchObject({ source: "tracker", key: "OR-4" });
+		expect(trackerRetry.body).toMatchObject({ columnId: null, key: "OR-4" });
 		expect(
 			await query("SELECT id FROM card_events WHERE card_id = $1", [
 				fixtures.orbitTracker.id,

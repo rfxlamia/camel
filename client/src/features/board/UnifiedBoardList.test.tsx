@@ -97,7 +97,7 @@ it("groups physical columns separately from status", async () => {
 		{
 			...row(1, "Review board"),
 			status,
-			source: "board",
+
 			columnId: 1,
 			columnName: "Doing",
 			projectId: 5,
@@ -105,7 +105,7 @@ it("groups physical columns separately from status", async () => {
 		{
 			...row(2, "Review other"),
 			status,
-			source: "board",
+
 			columnId: 2,
 			columnName: "Doing",
 			projectId: 5,
@@ -113,7 +113,7 @@ it("groups physical columns separately from status", async () => {
 		{
 			...row(3, "Review tracker"),
 			status,
-			source: "tracker",
+			columnId: null,
 			description: "secret needle",
 		},
 	] as WorkItem[]);
@@ -162,7 +162,7 @@ it("exposes group counts and row due dates to assistive technology (#444)", asyn
 		{
 			...row(1, "Dated card"),
 			status,
-			source: "board",
+
 			columnId: 1,
 			columnName: "Doing",
 			dueDate: "2026-08-06",
@@ -170,12 +170,12 @@ it("exposes group counts and row due dates to assistive technology (#444)", asyn
 		{
 			...row(2, "Undated card"),
 			status,
-			source: "board",
+
 			columnId: 1,
 			columnName: "Doing",
 			dueDate: null,
 		},
-		{ ...row(3, "Loose tracker"), status, source: "tracker", endDate: null },
+		{ ...row(3, "Loose tracker"), status, columnId: null, endDate: null },
 	] as WorkItem[]);
 	const unsubscribe = () => () => {};
 	try {
@@ -267,7 +267,7 @@ it("opens the existing metadata controls without changing the detail link", asyn
 	const request = vi
 		.spyOn(api, "listWorkItems")
 		.mockResolvedValue([
-			{ ...row(1, "Board task"), source: "board", labels: [], assignees: [] },
+			{ ...row(1, "Board task"), columnId: 1, labels: [], assignees: [] },
 		]);
 	const subscribe = () => () => {};
 	try {
@@ -310,7 +310,7 @@ it.each([
 	const high = { ...low, id: 2, name: "High", position: 2 };
 	const item = {
 		...row(1, "Task to edit"),
-		source,
+		columnId: source === "board" ? 1 : null,
 		version: 7,
 		priority: low,
 		labels: [],
@@ -371,7 +371,7 @@ it("keeps a saved priority when an older snapshot arrives after settlement", asy
 	const high = { ...low, id: 2, name: "High" };
 	const item = {
 		...row(1, "Task"),
-		source: "tracker" as const,
+		columnId: null,
 		version: 7,
 		priority: low,
 		assignees: [],
@@ -446,7 +446,7 @@ it.each([
 		assignees: [],
 		priority: null,
 		...(scenario === "columnless" ? {} : { columnId: 7, columnName: "To do" }),
-		source: scenario === "columnless" ? "tracker" : "board",
+
 		status: backlog,
 		version: 7,
 	};
@@ -543,12 +543,12 @@ it.each([
 it("patches edits and removes deleted rows through both event streams", async () => {
 	const card = {
 		...row(1, "Board before"),
-		source: "board",
+		columnId: 1,
 		version: 1,
 	} as WorkItem;
 	const task = {
 		...row(2, "Tracker before"),
-		source: "tracker",
+		columnId: null,
 		version: 1,
 	} as WorkItem;
 	const request = vi
@@ -624,7 +624,7 @@ describe("Subtasks (#476)", () => {
 	const task = {
 		...row(1, "Launch"),
 		status,
-		source: "board",
+		columnId: 1,
 		version: 1,
 		subtasks: { done: 1, total: 2, canceled: 1 },
 	} as WorkItem;

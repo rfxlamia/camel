@@ -305,7 +305,7 @@ describe("FocusSessionProvider", () => {
 
 		const ws4Session = makeReadySession({
 			taskId: 77,
-			source: "tracker",
+			columnId: null,
 			version: 1,
 		});
 		await act(async () => {
@@ -337,7 +337,7 @@ describe("FocusSessionProvider", () => {
 		activeWorkspaceId = 4;
 		rerender();
 
-		const ws4Session = makeReadySession({ taskId: 77, source: "tracker" });
+		const ws4Session = makeReadySession({ taskId: 77, columnId: null });
 		await act(async () => {
 			resolveWs4({ session: ws4Session });
 		});
@@ -361,12 +361,12 @@ describe("FocusSessionProvider", () => {
 		await waitFor(() => expect(result.current.loading).toBe(false));
 
 		await act(async () => {
-			await result.current.focus({ source: "board", taskId: 481 });
+			await result.current.focus({ columnId: 1, taskId: 481 });
 		});
 
 		expect(mockFocusPost).toHaveBeenCalledWith(3, {
 			action: "focus",
-			source: "board",
+			columnId: 1,
 			taskId: 481,
 		});
 		expect(result.current.session).toEqual(ready);
@@ -377,7 +377,7 @@ describe("FocusSessionProvider", () => {
 		mockFocusGet.mockResolvedValue({ session: active });
 		const switched = makeReadySession({
 			taskId: 77,
-			source: "tracker",
+			columnId: null,
 			version: 1,
 		});
 		mockFocusPost.mockResolvedValue({ session: switched });
@@ -389,7 +389,7 @@ describe("FocusSessionProvider", () => {
 
 		await act(async () => {
 			await result.current.switchTo({
-				source: "tracker",
+				columnId: null,
 				taskId: 77,
 				version: 2,
 				sessionId: 2,
@@ -398,7 +398,7 @@ describe("FocusSessionProvider", () => {
 
 		expect(mockFocusPost).toHaveBeenCalledWith(3, {
 			action: "switch",
-			source: "tracker",
+			columnId: null,
 			taskId: 77,
 			version: 2,
 			sessionId: 2,
@@ -627,7 +627,7 @@ describe("FocusSessionProvider", () => {
 		let caught: unknown;
 		await act(async () => {
 			try {
-				await result.current.focus({ source: "board", taskId: 481 });
+				await result.current.focus({ columnId: 1, taskId: 481 });
 			} catch (err) {
 				caught = err;
 			}
@@ -643,7 +643,7 @@ describe("FocusSessionProvider", () => {
 		const reconciled = makeReadySession({
 			version: 4,
 			taskId: 77,
-			source: "tracker",
+			columnId: null,
 		});
 		mockFocusGet.mockResolvedValue({ session: active });
 		mockFocusPost.mockRejectedValue(
@@ -664,7 +664,7 @@ describe("FocusSessionProvider", () => {
 
 		await act(async () => {
 			await result.current.switchTo({
-				source: "tracker",
+				columnId: null,
 				taskId: 77,
 				version: 2,
 				sessionId: 2,

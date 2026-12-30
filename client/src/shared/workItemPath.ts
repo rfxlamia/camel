@@ -4,11 +4,11 @@ import { taskPath } from "./taskLink";
 export function workItemSourcePath(item: {
 	id: number;
 	key: string;
-	source: "board" | "tracker";
+	columnId?: number | null;
 	/** A Subtask has no card panel; it opens in the drawer (#476). */
 	parent?: { key: string } | null;
 }): string {
-	return item.source === "board" && !item.parent
+	return item.columnId != null && !item.parent
 		? `/board/card/${item.id}`
 		: taskPath(item.key);
 }

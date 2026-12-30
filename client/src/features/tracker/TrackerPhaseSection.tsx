@@ -91,7 +91,7 @@ export default function TrackerPhaseSection({
 		? isPhaseOverdue(phase, allItems)
 		: allItems.some(isTaskOverdue);
 	const subtitle = phase?.subtitle?.trim() ?? "";
-	const sortableItems = items.filter((item) => item.source !== "board");
+	const sortableItems = items.filter((item) => item.columnId == null);
 	const sortableIds = sortableItems.map((item) => item.key);
 
 	const handleDragEnd = (event: DragEndEvent) => {
@@ -103,8 +103,8 @@ export default function TrackerPhaseSection({
 		if (
 			!activeItem ||
 			!overItem ||
-			activeItem.source === "board" ||
-			overItem.source === "board"
+			activeItem.columnId != null ||
+			overItem.columnId != null
 		) {
 			return;
 		}
@@ -216,7 +216,7 @@ export default function TrackerPhaseSection({
 					>
 						<div className="flex flex-col gap-1 px-1.5 pb-1.5">
 							{items.map((item) =>
-								item.source === "board" || !onReorder ? (
+								item.columnId != null || !onReorder ? (
 									<StaticTrackerRow key={item.key} item={item} />
 								) : (
 									<SortableTrackerRow key={item.key} item={item} />

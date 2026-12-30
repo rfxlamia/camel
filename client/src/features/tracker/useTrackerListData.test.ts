@@ -27,7 +27,7 @@ const status = {
 };
 
 function item(overrides: Partial<WorkItem> & { key: string }): WorkItem {
-	return makeWorkItem({ id: 1, status, source: "board", ...overrides });
+	return makeWorkItem({ id: 1, status, columnId: 1, ...overrides });
 }
 
 function setup() {
@@ -109,12 +109,12 @@ describe("useTrackerListData live events", () => {
 
 	it("patches a tracker.updated row by tracker item id", async () => {
 		mockApi.listWorkItems.mockResolvedValue([
-			item({ key: "CA-1", id: 9, source: "tracker", title: "Old" }),
+			item({ key: "CA-1", id: 9, columnId: null, title: "Old" }),
 		]);
 		const { hook, emit } = setup();
 		await waitFor(() => expect(hook.result.current.items).toHaveLength(1));
 		mockApi.getWorkItem.mockResolvedValue(
-			item({ key: "CA-1", id: 9, source: "tracker", title: "New", version: 2 }),
+			item({ key: "CA-1", id: 9, columnId: null, title: "New", version: 2 }),
 		);
 		await emit({ type: "tracker.updated", trackerItemId: 9 });
 		await waitFor(() =>

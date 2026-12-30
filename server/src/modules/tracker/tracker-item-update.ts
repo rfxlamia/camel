@@ -134,7 +134,6 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 		workspaceId,
 		keyNumber: parsed.keyNumber,
 		prefix,
-		canonical: Boolean(req.canonicalWorkItemsRoute),
 		redirectFrom:
 			parsed.prefix !== prefix
 				? formatKey(parsed.prefix, parsed.keyNumber)

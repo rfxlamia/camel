@@ -15,8 +15,6 @@ import {
 	serializeSubtaskFields,
 } from "./work-item-subtasks.js";
 
-export type WorkItemSource = "board" | "tracker";
-
 export type TrackerItemRow = {
 	id: number;
 	item_type?: "task" | "epic" | "subtask";
@@ -178,8 +176,6 @@ export function serializeWorkItem(
 	return {
 		id: row.id,
 		key,
-		// Deprecated until #664 increment 5 removes the client routing dependency.
-		source: columnId == null ? "tracker" : "board",
 		itemType: row.item_type ?? "task",
 		title: row.title,
 		description: row.description,
@@ -207,16 +203,6 @@ export function serializeWorkItem(
 	};
 }
 
-export function legacyTrackerItemResponse(
-	item: Record<string, unknown>,
-	canonical: boolean,
-): Record<string, unknown> {
-	// Only legacy column-less mutations omitted source. Remove with #664 increment 5.
-	if (canonical || item.columnId != null) return item;
-	const { source: _source, ...legacy } = item;
-	return legacy;
-}
-
 /** Row shape of the merged `cards` read: board cards and column-less items. */
 export type MergedWorkItemRow = Omit<
 	BoardWorkItemRow,
@@ -231,7 +217,6 @@ export type MergedWorkItemRow = Omit<
 	completed_at: Date | null;
 };
 
-/** `source` is "tracker" when column_id is NULL, otherwise "board". */
 export function serializeMergedWorkItem(
 	row: MergedWorkItemRow,
 	prefix: string,

@@ -84,7 +84,6 @@ export async function moveTaskInSprintHandler(req: Request, res: Response) {
 		workspaceId,
 		keyNumber,
 		prefix,
-		canonical: Boolean(req.canonicalWorkItemsRoute),
 		redirectFrom:
 			usedPrefix !== prefix ? formatKey(usedPrefix, keyNumber) : undefined,
 	});

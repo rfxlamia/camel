@@ -55,13 +55,13 @@ const boardItem = {
 	id: 481,
 	key: "CAM-1",
 	title: "Fix the login form",
-	source: "board",
+	columnId: 1,
 };
 const trackerItem = {
 	id: 77,
 	key: "OPS-2",
 	title: "Write the release notes",
-	source: "tracker",
+	columnId: null,
 };
 
 let focus: ReturnType<typeof vi.fn>;
@@ -162,7 +162,7 @@ describe("FocusTaskPicker (#363)", () => {
 			await screen.findByRole("button", { name: /Write the release notes/ }),
 		);
 
-		expect(focus).toHaveBeenCalledWith({ source: "tracker", taskId: 77 });
+		expect(focus).toHaveBeenCalledWith({ columnId: null, taskId: 77 });
 		expect(
 			(
 				screen.getByRole("button", {
@@ -196,7 +196,7 @@ describe("FocusTaskPicker (#363)", () => {
 		const live = makeFocusSession({
 			id: 9,
 			version: 5,
-			source: "tracker",
+			columnId: null,
 			taskId: 77,
 		});
 		const switchTo = vi.fn().mockResolvedValue(undefined);
@@ -229,7 +229,7 @@ describe("FocusTaskPicker (#363)", () => {
 
 		await waitFor(() => expect(onPicked).toHaveBeenCalledTimes(1));
 		expect(switchTo).toHaveBeenCalledWith({
-			source: "board",
+			columnId: 1,
 			taskId: 481,
 			version: 5,
 			sessionId: 9,
@@ -238,7 +238,7 @@ describe("FocusTaskPicker (#363)", () => {
 
 	it("picking the task already in focus just goes back to it", async () => {
 		mockUseFocusSession.mockReturnValue({
-			session: makeFocusSession({ source: "board", taskId: 481 }),
+			session: makeFocusSession({ columnId: 1, taskId: 481 }),
 			focus,
 			start,
 			switchTo: vi.fn(),
@@ -263,7 +263,7 @@ describe("FocusTaskPicker search (#363)", () => {
 		workspaceId: WORKSPACE_ID,
 		title: "Somebody else's bug",
 		href: "/board/card/900",
-		source: "board",
+		columnId: 1,
 	};
 	const project = {
 		kind: "project",
@@ -313,7 +313,7 @@ describe("FocusTaskPicker search (#363)", () => {
 			"bug",
 		);
 		fireEvent.click(row);
-		expect(focus).toHaveBeenCalledWith({ source: "board", taskId: 900 });
+		expect(focus).toHaveBeenCalledWith({ columnId: 1, taskId: 900 });
 
 		searchFor("   ");
 		expect(

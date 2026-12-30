@@ -31,7 +31,7 @@ const GROUP_ALIASES: Record<MyWorkStatusGroup, string[]> = {
 };
 
 export function rowIdentity(item: MyWorkItem): string {
-	return `${item.workspaceId}-${item.source}-${item.key}`;
+	return `${item.workspaceId}-${item.key}`;
 }
 
 function RowSummary({

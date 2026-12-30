@@ -4,6 +4,7 @@ import { buttonSecondaryClass } from "../../shared/atomClasses";
 import type { MyWorkItem, MyWorkScope } from "../../shared/myWorkTypes";
 import {
 	getMyWorkMutationRevision,
+	myWorkMutationIdentity,
 	subscribeToMyWorkMutations,
 } from "../../shared/workItemMutations";
 import MyWorkRow from "./MyWorkRow";
@@ -78,7 +79,7 @@ function GroupSection({
 			<ul className="flex flex-col gap-1.5">
 				{items.map((item) => (
 					<MyWorkRow
-						key={`${item.workspaceId}:${item.source}:${item.key}`}
+						key={myWorkMutationIdentity(item)}
 						item={item}
 						showWorkspace={showWorkspace}
 						onSelect={onSelect}

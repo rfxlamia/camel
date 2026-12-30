@@ -14,7 +14,7 @@ function urlItems() {
 			id: 100 + index,
 			key: `AT-${100 + index}`,
 			title: `Atlas work ${index + 1}`,
-			source: "board",
+			columnId: 1,
 			workspaceId: 7,
 		}),
 	);
@@ -98,17 +98,21 @@ async function allowSource(
 	item: ReturnType<typeof makeItem>,
 	detail: HTMLElement,
 ) {
-	const label = item.source === "board" ? "Board" : "Tracker";
+	const label = item.columnId != null ? "Board" : "Tracker";
 	fireEvent.click(screen.getByRole("button", { name: "Allow transition" }));
 	fireEvent.click(
 		within(detail).getByRole("button", { name: `Open in ${label}` }),
 	);
 	await waitFor(() =>
-		expect(screen.getByTestId(`${item.source}-route`)).toBeTruthy(),
+		expect(
+			screen.getByTestId(
+				`${item.columnId != null ? "board" : "tracker"}-route`,
+			),
+		).toBeTruthy(),
 	);
 	expect(screen.getByTestId("active-workspace").textContent).toBe("7");
 	expect(screen.getByTestId("location").textContent).toBe(
-		item.source === "board"
+		item.columnId != null
 			? `/board/card/${item.id}`
 			: `/board?task=${item.key}`,
 	);
@@ -118,7 +122,7 @@ async function blockSource(
 	item: ReturnType<typeof makeItem>,
 	detail: HTMLElement,
 ) {
-	const label = item.source === "board" ? "Board" : "Tracker";
+	const label = item.columnId != null ? "Board" : "Tracker";
 	fireEvent.click(screen.getByRole("button", { name: "Block focus" }));
 	fireEvent.click(
 		within(detail).getByRole("button", { name: `Open in ${label}` }),
@@ -134,7 +138,7 @@ async function cancelSource(
 	item: ReturnType<typeof makeItem>,
 	detail: HTMLElement,
 ) {
-	const label = item.source === "board" ? "Board" : "Tracker";
+	const label = item.columnId != null ? "Board" : "Tracker";
 	fireEvent.click(screen.getByRole("button", { name: "Require confirmation" }));
 	fireEvent.click(
 		within(detail).getByRole("button", { name: `Open in ${label}` }),
@@ -160,7 +164,11 @@ async function runSourceGuardScenario(
 	else await cancelSource(item, detail);
 	expect(screen.getByTestId("active-workspace").textContent).toBe("999");
 	expect(screen.getByTestId("location").textContent).toContain("/my-work");
-	expect(screen.queryByTestId(`${item.source}-route`)).toBeNull();
+	expect(
+		screen.queryByTestId(
+			`${item.columnId != null ? "board" : "tracker"}-route`,
+		),
+	).toBeNull();
 	expect(
 		screen.getByRole("dialog", { name: new RegExp(item.key) }),
 	).toBeTruthy();
@@ -181,7 +189,7 @@ describe("My Work navigation integration", () => {
 			id,
 			key,
 			title: `${label} work`,
-			source,
+			columnId: source === "board" ? 1 : null,
 			workspaceId: 7,
 		});
 		networkFor(item);
@@ -197,7 +205,7 @@ describe("My Work navigation integration", () => {
 			id: 20,
 			key: "OR-20",
 			title: "Mobile Orbit work",
-			source: "tracker",
+			columnId: null,
 			workspaceId: 7,
 		});
 		networkFor(item);

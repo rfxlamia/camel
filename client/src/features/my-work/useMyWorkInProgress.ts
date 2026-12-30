@@ -37,11 +37,11 @@ export interface MyWorkInProgressController {
  */
 export function inProgressStatusId(
 	statuses: TrackerVocabulary[],
-	source: MyWorkItem["source"],
+	columnId: MyWorkItem["columnId"],
 ): number | null {
 	const slotted = statuses.find((s) => s.slot === "in_progress");
 	if (slotted) return slotted.id;
-	if (source === "board") return null;
+	if (columnId != null) return null;
 	return (
 		sortStatusesByPosition(statuses).find((s) => s.category === "started")
 			?.id ?? null
@@ -110,7 +110,9 @@ export function useMyWorkInProgress({
 	}, [workspaceId]);
 
 	const statuses = load.status === "ready" ? load.statuses : null;
-	const statusId = statuses ? inProgressStatusId(statuses, item.source) : null;
+	const statusId = statuses
+		? inProgressStatusId(statuses, item.columnId)
+		: null;
 
 	const choose = async () => {
 		if (statusId === null || inFlight) return;

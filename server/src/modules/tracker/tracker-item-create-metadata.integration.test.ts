@@ -252,7 +252,7 @@ integration("strict Tracker item creation", () => {
 		expect(res.status).toBe(201);
 		expect(res.body).toMatchObject({
 			title: "Ship onboarding",
-			source: "board",
+			columnId: expect.any(Number),
 			dueDate: "2026-09-30",
 			projectId: fixtures.projectId,
 			phaseId: fixtures.phaseId,

@@ -115,7 +115,7 @@ it.each([
 ] as const)("mirrors optimistic %s clears and restores both aliases on failure", async (source) => {
 	const before = {
 		...item(1, "Before"),
-		source,
+		columnId: source === "board" ? 1 : null,
 		dueDate: "2026-12-20",
 		endDate: "2026-12-20",
 	};

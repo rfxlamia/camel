@@ -69,7 +69,7 @@ beforeEach(() => {
 	mockGetWorkItemEvents.mockReset();
 	mockFindWorkItemByKeyNumber.mockReset();
 	mockHydrateWorkItems.mockReset();
-	mockListMergedWorkItems.mockResolvedValue([{ key: "TE-1", source: "board" }]);
+	mockListMergedWorkItems.mockResolvedValue([{ key: "TE-1", columnId: 1 }]);
 	mockGetWorkItemEvents.mockResolvedValue([
 		{
 			id: 1,
@@ -87,7 +87,7 @@ beforeEach(() => {
 		title: "Detail item",
 	});
 	mockHydrateWorkItems.mockResolvedValue([
-		{ key: "CT-1", source: "tracker", title: "Detail item" },
+		{ key: "CT-1", columnId: null, title: "Detail item" },
 	]);
 });
 
@@ -97,7 +97,7 @@ describe("work-items route alias", () => {
 		const res = await request(app).get("/workspaces/7/work-items");
 
 		expect(res.status).toBe(200);
-		expect(res.body).toEqual([{ key: "TE-1", source: "board" }]);
+		expect(res.body).toEqual([{ key: "TE-1", columnId: 1 }]);
 		expect(mockListMergedWorkItems).toHaveBeenCalled();
 	});
 
@@ -106,7 +106,7 @@ describe("work-items route alias", () => {
 		const res = await request(app).get("/workspaces/7/tracker/items");
 
 		expect(res.status).toBe(200);
-		expect(res.body).toEqual([{ key: "TE-1", source: "board" }]);
+		expect(res.body).toEqual([{ key: "TE-1", columnId: 1 }]);
 	});
 
 	it("GET /work-items/:key resolves a single item", async () => {

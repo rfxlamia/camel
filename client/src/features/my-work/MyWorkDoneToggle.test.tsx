@@ -20,7 +20,7 @@ function controller(
 	overrides: Partial<MyWorkDoneActionController> = {},
 ): MyWorkDoneActionController {
 	return {
-		identity: "7:board:AT-17",
+		identity: "7:AT-17",
 		reasonId: "reason-7",
 		handleClick: () => {},
 		inFlight: false,
@@ -43,7 +43,7 @@ describe("MyWorkDoneToggle", () => {
 		);
 		const button = screen.getByRole("button", { name: "Change status" });
 		expect(button.getAttribute("data-testid")).toBe(
-			"my-work-done-action-7-board-AT-17",
+			"my-work-done-action-7-AT-17",
 		);
 		expect(button.getAttribute("aria-describedby")).toBe("reason-7");
 		expect(button.className).toContain("rounded-full");

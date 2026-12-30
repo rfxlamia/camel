@@ -334,7 +334,7 @@ describe("card editing presence", () => {
 								{
 									...card(),
 									key: "CA-1",
-									source,
+									columnId: source === "board" ? 5 : null,
 									status: statuses[0],
 									priority: null,
 									labels: [],

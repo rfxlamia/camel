@@ -6,6 +6,7 @@ export type FocusSessionRow = {
 	id: number;
 	user_id: number;
 	workspace_id: number;
+	column_id?: number | null;
 	task_source: "board" | "tracker";
 	task_id: number;
 	task_key: string | null;
@@ -87,6 +88,11 @@ export type FocusSessionRepo = {
 };
 
 const FOCUS_SESSION_COLUMNS = [
+	sql<
+		number | null
+	>`(select c.column_id from cards c where c.id = focus_sessions.task_id and c.workspace_id = focus_sessions.workspace_id)`.as(
+		"column_id",
+	),
 	"id",
 	"user_id",
 	"workspace_id",
@@ -108,6 +114,7 @@ function mapRow(row: Record<string, unknown>): FocusSessionRow {
 		id: row.id as number,
 		user_id: row.user_id as number,
 		workspace_id: row.workspace_id as number,
+		column_id: row.column_id as number | null,
 		task_source: row.task_source as "board" | "tracker",
 		task_id: row.task_id as number,
 		task_key: row.task_key as string | null,

@@ -24,7 +24,7 @@ export function MyWorkNewTaskSuccess({
 	useEffect(() => {
 		openRef.current?.focus();
 	}, []);
-	const destination = created.source === "board" ? "Board" : "Tracker";
+	const destination = created.columnId != null ? "Board" : "Tracker";
 
 	return (
 		<div className="flex flex-col gap-4 px-4 py-4 md:px-5">

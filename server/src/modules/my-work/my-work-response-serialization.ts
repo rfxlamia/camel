@@ -181,7 +181,6 @@ export function serializeMyWorkCandidate(
 		workspaceName: workspace.name,
 		identity: {
 			workspaceId: workspace.id,
-			source: candidate.source,
 			key,
 		},
 		statusCategory: category,

@@ -32,7 +32,7 @@ function makeReadyItem(): MyWorkItem {
 		key: "MW-1",
 		title: "Performance check",
 		description: "",
-		source: "tracker",
+		columnId: null,
 		status: {
 			id: 1,
 			kind: "status",
@@ -55,7 +55,7 @@ function makeReadyItem(): MyWorkItem {
 		},
 		workspaceId: 1,
 		workspaceName: "My Work",
-		identity: { workspaceId: 1, source: "tracker", key: "MW-1" },
+		identity: { workspaceId: 1, key: "MW-1" },
 		statusCategory: "started",
 		canMarkDone: true,
 		markDoneReason: null,
@@ -91,7 +91,7 @@ describe("MyWorkPage initial readiness", () => {
 			await Promise.resolve();
 			await Promise.resolve();
 		});
-		const row = await screen.findByTestId("my-work-row-1-tracker-MW-1");
+		const row = await screen.findByTestId("my-work-row-1-MW-1");
 		const toolbar = screen.getByRole("group", { name: "My Work scope" });
 
 		expect(row).toBeTruthy();

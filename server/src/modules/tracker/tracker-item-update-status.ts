@@ -87,7 +87,6 @@ export async function updateTrackerItemStatusOnly(
 		workspaceId,
 		keyNumber: key.keyNumber,
 		prefix,
-		canonical: Boolean(req.canonicalWorkItemsRoute),
 		redirectFrom:
 			key.prefix !== prefix ? formatKey(key.prefix, key.keyNumber) : undefined,
 	});

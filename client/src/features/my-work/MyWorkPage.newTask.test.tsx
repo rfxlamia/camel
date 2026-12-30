@@ -130,7 +130,7 @@ function makeItem(): MyWorkItem {
 		key: "B-12",
 		title: "Fix login",
 		description: "",
-		source: "board",
+		columnId: 11,
 		status: {
 			id: 11,
 			kind: "status",
@@ -149,7 +149,7 @@ function makeItem(): MyWorkItem {
 		workspace: { id: 2, name: "Beta", timezone: "UTC" },
 		workspaceId: 2,
 		workspaceName: "Beta",
-		identity: { workspaceId: 2, source: "board", key: "B-12" },
+		identity: { workspaceId: 2, key: "B-12" },
 		statusCategory: "unstarted",
 		canMarkDone: true,
 		markDoneReason: null,

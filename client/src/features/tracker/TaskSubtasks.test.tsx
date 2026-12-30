@@ -29,7 +29,7 @@ const subtask = (
 		id,
 		key: `CA-${id}`,
 		title,
-		source: "board",
+		columnId: 1,
 		status: {
 			id: 1,
 			kind: "status",

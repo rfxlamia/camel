@@ -17,12 +17,10 @@ import { subtaskSelection } from "./work-item-subtasks.js";
 
 export {
 	type BoardWorkItemRow,
-	legacyTrackerItemResponse,
 	type MergedWorkItemRow,
 	serializeMergedWorkItem,
 	serializeWorkItem,
 	type TrackerItemRow,
-	type WorkItemSource,
 } from "./work-item-serializers.js";
 
 export function selectBoardWorkItemRows(dbExec: DBExecutor) {

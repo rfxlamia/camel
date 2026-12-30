@@ -3,7 +3,7 @@ import type { Card } from "../../types";
 import { formatRelativeTime } from "../../types";
 
 export type FocusEntryButtonRenderer = (props: {
-	source: "board";
+	columnId: number;
 	taskId: number;
 	taskKey: string | null;
 }) => ReactNode;

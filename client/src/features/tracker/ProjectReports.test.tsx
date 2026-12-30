@@ -423,7 +423,7 @@ it("expands avatar rows for this project only and refreshes open tasks", async (
 	const task = {
 		id: 1,
 		key: "CA-8",
-		source: "tracker" as const,
+		columnId: null,
 		title: "Review menu",
 		projectId: 1,
 		projectName: "A",

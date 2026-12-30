@@ -45,6 +45,7 @@ function makeRunningSession(
 		running_since: T0,
 		version: 2,
 		task_source: "board",
+		column_id: 7,
 		task_id: 481,
 		task_key: "CA-42",
 		return_path: "/board/card/481",
@@ -67,6 +68,7 @@ function makeReadySession(
 		running_since: null,
 		version: 1,
 		task_source: "board",
+		column_id: 7,
 		task_id: 999,
 		task_key: "CA-99",
 		return_path: "/board/card/999",
@@ -155,7 +157,7 @@ describe("POST /focus-session switch", () => {
 
 		const res = await request(app).post("/workspaces/3/focus-session").send({
 			action: "switch",
-			source: "board",
+			columnId: 7,
 			taskId: 999,
 			version: 2,
 			sessionId: 1,
@@ -168,7 +170,7 @@ describe("POST /focus-session switch", () => {
 			accumulatedSeconds: 0,
 			runningSince: null,
 			version: 1,
-			source: "board",
+			columnId: 7,
 			taskId: 999,
 		});
 		expect(repo.switchSession).toHaveBeenCalledTimes(1);
@@ -215,6 +217,7 @@ describe("POST /focus-session switch", () => {
 			version: 1,
 			task_id: 77,
 			task_source: "tracker",
+			column_id: null,
 			return_path: "/tracker/CA-42",
 		});
 		const repo = createFakeRepo();
@@ -236,7 +239,7 @@ describe("POST /focus-session switch", () => {
 		expect(res.status).toBe(201);
 		expect(res.body.session).toMatchObject({
 			state: "ready",
-			source: "tracker",
+			columnId: null,
 			taskId: 77,
 		});
 		expect(repo.insert).toHaveBeenCalled();
@@ -260,7 +263,7 @@ describe("POST /focus-session switch", () => {
 
 		const res = await request(app).post("/workspaces/3/focus-session").send({
 			action: "switch",
-			source: "board",
+			columnId: 7,
 			taskId: 999,
 			version: 2,
 			sessionId: 1,
@@ -338,7 +341,7 @@ describe("POST /focus-session switch", () => {
 
 		const res = await request(app).post("/workspaces/3/focus-session").send({
 			action: "switch",
-			source: "board",
+			columnId: 7,
 			taskId: 888,
 			version: 1,
 			sessionId: 1,
@@ -362,7 +365,7 @@ describe("POST /focus-session switch", () => {
 
 		const res = await request(app).post("/workspaces/3/focus-session").send({
 			action: "switch",
-			source: "board",
+			columnId: 7,
 			taskId: 999,
 			version: 2,
 			sessionId: 1,

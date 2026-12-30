@@ -7,7 +7,6 @@ import {
 	waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { WorkItemSource } from "../../types";
 
 const { mockUseFocusSession, mockShowToast } = vi.hoisted(() => ({
 	mockUseFocusSession: vi.fn(),
@@ -30,17 +29,17 @@ const live = makeFocusSession({
 	id: 9,
 	version: 5,
 	state: "running",
-	source: "board",
+	columnId: 1,
 	taskId: 10,
 });
 
 function Harness({
 	onOpened,
-	source = "tracker",
+	columnId = null,
 	taskId = 77,
 }: {
 	onOpened: () => void;
-	source?: WorkItemSource;
+	columnId?: number | null;
 	taskId?: number;
 }) {
 	const { choose, pending, dialog } = useFocusTaskChoice({ onOpened });
@@ -49,7 +48,7 @@ function Harness({
 			<button
 				type="button"
 				disabled={pending}
-				onClick={() => void choose(source, taskId)}
+				onClick={() => void choose(columnId, taskId)}
 			>
 				Pick
 			</button>
@@ -91,7 +90,7 @@ afterEach(() => {
 describe("useFocusTaskChoice (#363)", () => {
 	it("opens the session's own task without calling the server", () => {
 		withSession(live);
-		render(<Harness onOpened={onOpened} source="board" taskId={10} />);
+		render(<Harness onOpened={onOpened} columnId={1} taskId={10} />);
 		fireEvent.click(screen.getByRole("button", { name: "Pick" }));
 		expect(onOpened).toHaveBeenCalledTimes(1);
 		expect(focus).not.toHaveBeenCalled();
@@ -101,7 +100,7 @@ describe("useFocusTaskChoice (#363)", () => {
 		render(<Harness onOpened={onOpened} />);
 		fireEvent.click(screen.getByRole("button", { name: "Pick" }));
 		await waitFor(() => expect(onOpened).toHaveBeenCalledTimes(1));
-		expect(focus).toHaveBeenCalledWith({ source: "tracker", taskId: 77 });
+		expect(focus).toHaveBeenCalledWith({ columnId: null, taskId: 77 });
 	});
 
 	it("says why a Task of an archived project cannot be focused (#564)", async () => {
@@ -132,7 +131,7 @@ describe("useFocusTaskChoice (#363)", () => {
 		});
 
 		expect(switchTo).toHaveBeenCalledWith({
-			source: "tracker",
+			columnId: null,
 			taskId: 77,
 			version: 5,
 			sessionId: 9,
@@ -222,7 +221,7 @@ describe("useFocusTaskChoice (#363)", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Switch focus" }));
 		});
 		expect(focus).toHaveBeenCalledTimes(1);
-		expect(focus).toHaveBeenCalledWith({ source: "tracker", taskId: 77 });
+		expect(focus).toHaveBeenCalledWith({ columnId: null, taskId: 77 });
 		expect(switchTo).not.toHaveBeenCalled();
 		expect(screen.queryByRole("dialog")).toBeNull();
 		expect(onOpened).toHaveBeenCalledTimes(1);

@@ -10,7 +10,7 @@ export function item(
 		key: `CA-${id}`,
 		title: `Task ${id}`,
 		description: "",
-		source: "tracker",
+		columnId: null,
 		status: {
 			id: id,
 			kind: "status",
@@ -29,7 +29,7 @@ export function item(
 		workspace: { id: 1, name: "Atlas", timezone: "Asia/Jakarta" },
 		workspaceId: 1,
 		workspaceName: "Atlas",
-		identity: { workspaceId: 1, source: "tracker", key: `CA-${id}` },
+		identity: { workspaceId: 1, key: `CA-${id}` },
 		statusCategory: category as MyWorkItem["statusCategory"],
 		canMarkDone: true,
 		markDoneReason: null,
@@ -39,7 +39,7 @@ export function item(
 
 export function sourceItem(
 	id: number,
-	source: MyWorkItem["source"],
+	source: "board" | "tracker",
 	key: string,
 	overrides: Partial<MyWorkItem> = {},
 ): MyWorkItem {
@@ -56,10 +56,10 @@ export function sourceItem(
 	return item(id, category, {
 		...overrides,
 		key,
-		source,
+		columnId: overrides.columnId ?? (source === "board" ? 1 : null),
 		workspace,
 		workspaceId,
 		workspaceName: workspace.name,
-		identity: { workspaceId, source, key },
+		identity: { workspaceId, key },
 	});
 }

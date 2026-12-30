@@ -16,7 +16,7 @@ const view = (over: Partial<MyWorkViewState> = {}): MyWorkViewState => ({
 });
 const created = (over: Partial<CreatedTaskInfo> = {}): CreatedTaskInfo => ({
 	workspaceId: 2,
-	source: "board",
+	columnId: 1,
 	title: "Fix login",
 	inDoneColumn: false,
 	...over,

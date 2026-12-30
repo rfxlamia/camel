@@ -161,7 +161,7 @@ function mockUnifiedRows(columns: Column[]) {
 					({
 						...card,
 						key: card.key ?? `W-${card.id}`,
-						source: "board",
+						columnId: column.id,
 						columnName: column.title,
 						status: {
 							id: 1,

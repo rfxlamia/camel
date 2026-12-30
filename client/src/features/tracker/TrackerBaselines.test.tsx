@@ -202,7 +202,7 @@ describe("comparing with a baseline (#412)", () => {
 			id,
 			key: `BL-${id}`,
 			title: `Task ${id}`,
-			source: "tracker",
+			columnId: null,
 			phaseId: null,
 			startDate,
 			endDate,

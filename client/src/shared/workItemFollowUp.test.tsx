@@ -27,7 +27,7 @@ const task = (over = {}) =>
 		id: 2,
 		key: "CA-2",
 		title: "Dark mode",
-		source: "board",
+		columnId: 1,
 		version: 4,
 		status: statusOf("started"),
 		subtasks: { done: 1, total: 1, canceled: 1 },

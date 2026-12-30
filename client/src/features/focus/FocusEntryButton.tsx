@@ -1,10 +1,9 @@
 import { useNavigate } from "react-router";
 import { useWorkspace } from "../../shared/WorkspaceContext";
-import type { WorkItemSource } from "../../types";
 import { useFocusTaskChoice } from "./useFocusTaskChoice";
 
 export type FocusEntryButtonProps = {
-	source: WorkItemSource;
+	columnId: number | null;
 	taskId: number;
 	taskKey?: string | null;
 	/** Decides whether and when `start` runs, for example after a question. */
@@ -22,7 +21,7 @@ export default function FocusEntryButton(props: FocusEntryButtonProps) {
 }
 
 function FocusEntryButtonInner({
-	source,
+	columnId,
 	taskId,
 	beforeStart = (start) => start(),
 	onLeave,
@@ -41,7 +40,7 @@ function FocusEntryButtonInner({
 				data-focus-entry
 				type="button"
 				disabled={pending}
-				onClick={() => beforeStart(() => void choose(source, taskId))}
+				onClick={() => beforeStart(() => void choose(columnId, taskId))}
 				className="rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1.5 text-sm font-medium text-primary-700 hover:bg-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed disabled:opacity-60"
 			>
 				Focus on this task

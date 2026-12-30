@@ -40,7 +40,7 @@ describe("dragDays", () => {
 
 function item(patch: Partial<WorkItem>): WorkItem {
 	return {
-		source: "tracker",
+		columnId: null,
 		startDate: null,
 		endDate: null,
 		dueDate: null,
@@ -63,7 +63,7 @@ describe("rescheduleChange", () => {
 		expect(
 			rescheduleChange(
 				item({
-					source: "board",
+					columnId: 1,
 					startDate: "2026-12-08",
 					dueDate: "2026-12-10",
 				}),
@@ -75,17 +75,13 @@ describe("rescheduleChange", () => {
 
 	it("keeps a lone due date alone when the bar moves", () => {
 		expect(
-			rescheduleChange(
-				item({ source: "board", dueDate: "2026-12-10" }),
-				"move",
-				2,
-			),
+			rescheduleChange(item({ columnId: 1, dueDate: "2026-12-10" }), "move", 2),
 		).toEqual({ dueDate: "2026-12-12" });
 	});
 
 	it("changes only the dragged edge", () => {
 		const card = item({
-			source: "board",
+			columnId: 1,
 			startDate: "2026-12-08",
 			dueDate: "2026-12-10",
 		});
@@ -100,7 +96,7 @@ describe("rescheduleChange", () => {
 	it("adds the missing edge when a one-day bar is stretched", () => {
 		expect(
 			rescheduleChange(
-				item({ source: "board", dueDate: "2026-12-10" }),
+				item({ columnId: 1, dueDate: "2026-12-10" }),
 				"start",
 				-2,
 			),
@@ -112,11 +108,7 @@ describe("rescheduleChange", () => {
 
 	it("keeps the old day as the fixed edge when a one-day bar is stretched by its set edge", () => {
 		expect(
-			rescheduleChange(
-				item({ source: "board", dueDate: "2026-12-10" }),
-				"end",
-				2,
-			),
+			rescheduleChange(item({ columnId: 1, dueDate: "2026-12-10" }), "end", 2),
 		).toEqual({ startDate: "2026-12-10", dueDate: "2026-12-12" });
 		expect(
 			rescheduleChange(item({ startDate: "2026-12-10" }), "start", -2),

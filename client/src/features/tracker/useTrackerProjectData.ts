@@ -215,7 +215,7 @@ export function useTrackerProjectData({
 	) => {
 		if (workspaceId === null) return;
 		const trackerItems = (itemsByPhase.get(phaseId) ?? []).filter(
-			(item) => item.source !== "board",
+			(item) => item.columnId == null,
 		);
 		const movedItem = trackerItems[oldIndex];
 		if (!movedItem) return;

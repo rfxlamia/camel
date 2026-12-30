@@ -9,12 +9,10 @@ import {
 } from "../../lib/navigation-targets.js";
 import { buildSearchPattern } from "../../lib/search-pattern.js";
 /** Task rows also say where the task lives, so the focus picker can open it. */
-export type SearchItem = NavigationItem & { source?: "board" | "tracker" };
+export type SearchItem = NavigationItem & { columnId?: number | null };
 function serializeSearchRow(row: RawNavigationRow): SearchItem {
 	const item = serializeNavigationTarget(row);
-	return row.kind === "task" && row.source
-		? { ...item, source: row.source }
-		: item;
+	return row.kind === "task" ? { ...item, columnId: row.columnId } : item;
 }
 export async function searchTargets(
 	q: Pick<Pool | PoolClient, "query">,

@@ -202,7 +202,7 @@ describe("My Work status picker", () => {
 		fireEvent.click(choice("Done"));
 		expect(mutation).toHaveBeenCalledTimes(1);
 		await waitFor(() =>
-			expect(screen.queryByTestId("my-work-row-7-tracker-OR-4")).toBeNull(),
+			expect(screen.queryByTestId("my-work-row-7-OR-4")).toBeNull(),
 		);
 		expect(updateWorkItem).not.toHaveBeenCalled();
 	});

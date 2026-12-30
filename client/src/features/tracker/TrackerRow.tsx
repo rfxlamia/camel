@@ -90,7 +90,7 @@ export default function TrackerRow({
 		members,
 	});
 	const statusOptions = buildTrackerRowStatusOptions(statuses, item.status.id);
-	const isBoardItem = item.source === "board";
+	const isBoardItem = item.columnId != null;
 	const boardColumn = item.columnName ? `Board: ${item.columnName}` : "Board";
 
 	return (

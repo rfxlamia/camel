@@ -73,7 +73,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					workspaceId: ws,
 					title: "Search task",
 					href: "/board?task=SW-2",
-					source: "tracker",
+					columnId: null,
 				},
 			]);
 			expect(await searchTargets(scratch.client, alice, ws, "XX-2")).toEqual(
@@ -98,10 +98,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			expect(board).toMatchObject({
 				kind: "task",
 				targetId: card.id,
-				source: "board",
+				columnId: expect.any(Number),
 			});
 			const [tracker] = await searchTargets(q, alice, ws, "Search task");
-			expect(tracker).toMatchObject({ targetId: taskId, source: "tracker" });
+			expect(tracker).toMatchObject({ targetId: taskId, columnId: null });
 			const [project] = await searchTargets(q, alice, ws, "100% ready");
 			expect(project).not.toHaveProperty("source");
 			await q.query("UPDATE cards SET deleted_at=now() WHERE id=$1", [card.id]);

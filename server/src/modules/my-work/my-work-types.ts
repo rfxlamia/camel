@@ -54,7 +54,7 @@ export type MyWorkAssignee = {
 export type MyWorkSerializedItem = Record<string, unknown> & {
 	id: number;
 	key: string;
-	source: MyWorkSource;
+	columnId: number | null;
 	title: string;
 	description: string;
 	status: Record<string, unknown>;
@@ -64,7 +64,6 @@ export type MyWorkSerializedItem = Record<string, unknown> & {
 	workspaceName: string;
 	identity: {
 		workspaceId: number;
-		source: MyWorkSource;
 		key: string;
 	};
 	statusCategory: MyWorkStatusCategory | null;

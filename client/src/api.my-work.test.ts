@@ -23,7 +23,7 @@ const workspace: MyWorkWorkspace = {
 const item: MyWorkItem = {
 	id: 17,
 	key: "AT-17",
-	source: "board",
+
 	title: "Image upload retry",
 	description: "Retry the image upload.",
 	projectId: null,
@@ -55,7 +55,7 @@ const item: MyWorkItem = {
 	workspace,
 	workspaceId: workspace.id,
 	workspaceName: workspace.name,
-	identity: { workspaceId: workspace.id, source: "board", key: "AT-17" },
+	identity: { workspaceId: workspace.id, key: "AT-17" },
 	statusCategory: "started",
 	canMarkDone: true,
 	markDoneReason: null,
@@ -75,7 +75,7 @@ function activeItem(id: number, title = `Active item ${id}`): MyWorkItem {
 		id,
 		key: `AT-${id}`,
 		title,
-		identity: { workspaceId: workspace.id, source: "board", key: `AT-${id}` },
+		identity: { workspaceId: workspace.id, key: `AT-${id}` },
 	};
 }
 

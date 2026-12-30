@@ -107,8 +107,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const list = await request(app).get(`${base}/work-items`);
 			expect(list.status).toBe(200);
 			expect(
-				(list.body as { source: string }[]).map((i) => i.source).sort(),
-			).toEqual(["board", "board"]);
+				(list.body as { columnId: number | null }[]).map((i) => i.columnId),
+			).toEqual([expect.any(Number), expect.any(Number)]);
 			const created = await rows(
 				s,
 				`SELECT c.column_id, v.slot FROM cards c

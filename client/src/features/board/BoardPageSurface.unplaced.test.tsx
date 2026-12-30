@@ -125,7 +125,7 @@ function loose(
 	return {
 		id,
 		key: `CAM-${id}`,
-		source: "tracker",
+		columnId: null,
 		title,
 		description: "",
 		projectId: null,
@@ -146,10 +146,7 @@ const board = [
 ];
 /** The same cards as List rows. */
 const placed = board.flatMap(({ id, cards }) =>
-	cards.map(
-		(row) =>
-			({ ...row, source: "board", columnId: id, status: BACKLOG }) as WorkItem,
-	),
+	cards.map((row) => ({ ...row, columnId: id, status: BACKLOG }) as WorkItem),
 );
 
 function Page({
@@ -303,7 +300,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		expect(tasks()).toEqual(["/?task=CAM-32"]);
 		vi.mocked(api.getWorkItem).mockResolvedValueOnce({
 			...loose(31, "Old idea", { version: 2 }),
-			source: "board",
+
 			columnId: 1,
 		});
 		await send({ type: "card.moved", payload: { key: "CAM-31" } });

@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	list: vi.fn(),
 	set: vi.fn(),
-	item: { id: 42, key: "CA-2", source: "tracker", title: "A task" },
+	item: { id: 42, key: "CA-2", columnId: null, title: "A task" },
 }));
 vi.mock("./ToastContext", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./ToastContext")>()),

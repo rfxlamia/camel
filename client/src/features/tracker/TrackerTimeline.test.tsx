@@ -49,7 +49,7 @@ function item(patch: Partial<WorkItem> & { id: number }): WorkItem {
 		version: 1,
 		createdAt: "",
 		updatedAt: "",
-		source: "tracker",
+		columnId: null,
 		...patch,
 	} as WorkItem;
 }
@@ -156,7 +156,7 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 			item({
 				id: 2,
 				title: "Copy",
-				source: "board",
+				columnId: 1,
 				startDate: "2026-12-08",
 				dueDate: "2026-12-10",
 				checklist: { done: 1, total: 4 },
@@ -192,7 +192,7 @@ describe("TrackerTimeline on the Kibo gantt", () => {
 
 	it("keeps progress in the sidebar only when a task has no visible bar", () => {
 		const boardItem = {
-			source: "board",
+			columnId: 1,
 			checklist: { done: 1, total: 4 },
 		} as const;
 		const { sidebar, timeline } = renderTimeline([
@@ -375,7 +375,7 @@ describe("timeline bar content (AC3)", () => {
 		const { timeline } = renderTimeline([
 			item({
 				id: 2,
-				source: "board",
+				columnId: 1,
 				dueDate: "2026-12-10",
 				checklist: { done: 1, total: 4 },
 			}),

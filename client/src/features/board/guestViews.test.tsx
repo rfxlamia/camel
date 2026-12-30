@@ -82,7 +82,7 @@ it("lists a guest under its real column and offers its own columns", async () =>
 		id: 20,
 		key: "W-20",
 		title: "Guest 20",
-		source: "board",
+
 		columnId: 50,
 		columnName: "Working",
 		version: 3,

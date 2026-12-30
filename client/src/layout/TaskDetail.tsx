@@ -20,16 +20,12 @@ import { useShowToast } from "../shared/ToastContext";
 import { taskPath, useOpenTask, useTaskLink } from "../shared/taskLink";
 import {
 	isCardEditingField,
+	outsideCardLease,
 	useCardEditingLease,
 } from "../shared/useCardEditingLease";
 import { useWorkspace } from "../shared/WorkspaceContext";
 import { TaskDraftFields } from "./TaskDraftFields";
 import { TaskLeaveGuard, useAskFirst, useTaskLeave } from "./TaskLeaveGuard";
-
-/** Parts of the drawer that save on their own, without editing this task. */
-function outsideCardLease(target: EventTarget): boolean {
-	return target instanceof Element && !!target.closest("[data-no-card-lease]");
-}
 
 interface Props {
 	taskKey: string;
@@ -83,7 +79,7 @@ export default function TaskDetail({
 		data,
 	});
 	const { item, draft } = data;
-	const lease = useCardEditingLease(item?.source === "board" ? item.id : null);
+	const lease = useCardEditingLease(item?.columnId != null ? item.id : null);
 	const saveDraft = () => {
 		editing.handleSave();
 		lease.end();
@@ -153,7 +149,7 @@ export default function TaskDetail({
 							/>
 						)}
 						<FocusEntryButton
-							source={item.source}
+							columnId={item.columnId ?? null}
 							taskId={item.id}
 							taskKey={item.key}
 							beforeStart={ask}
@@ -239,7 +235,7 @@ export default function TaskDetail({
 						/>
 
 						<div data-no-card-lease>
-							{item.source === "board" ? (
+							{item.columnId != null ? (
 								<SubtaskCardSections
 									key={item.id}
 									workspaceId={activeWorkspaceId}
@@ -264,7 +260,7 @@ export default function TaskDetail({
 				<TrackerDetailRail
 					estimateRef={setEstimateTarget}
 					board={
-						item.source === "board" && (
+						item.columnId != null && (
 							<TrackerDetailBoardInfo
 								item={item}
 								onOpenBoard={() =>

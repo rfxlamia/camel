@@ -18,7 +18,7 @@ const task = (
 		id,
 		key: `BL-${id}`,
 		title: `Task ${id}`,
-		source: "tracker",
+		columnId: null,
 		phaseId: null,
 		startDate: dates[0],
 		endDate: dates[1],
@@ -96,7 +96,7 @@ describe("compareBaseline (#412)", () => {
 
 	it("reads a board Task's dates as the snapshot does", () => {
 		const board = {
-			source: "board" as const,
+			columnId: 1,
 			dueDate: "2026-12-12",
 		};
 		const diff = compareBaseline(

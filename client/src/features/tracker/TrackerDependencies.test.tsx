@@ -31,7 +31,7 @@ const task = (id: number, title: string, extra: Partial<WorkItem> = {}) =>
 		key: `CA-${id}`,
 		title,
 		description: "",
-		source: "tracker",
+		columnId: null,
 		projectId: 1,
 		phaseId: null,
 		status: { id: 1, name: "Backlog", category: "backlog" },
@@ -49,7 +49,7 @@ const task = (id: number, title: string, extra: Partial<WorkItem> = {}) =>
 const design = task(1, "Design");
 const build = task(2, "Build");
 const ship = task(3, "Ship");
-const review = task(4, "Review", { source: "board" });
+const review = task(4, "Review", { columnId: 1 });
 const elsewhere = task(5, "Elsewhere", { projectId: 2 });
 
 let links: { predecessorId: number; successorId: number }[];
@@ -391,8 +391,7 @@ describe("TrackerDependencies", () => {
 		});
 
 		it("follows someone else's date change to either task", async () => {
-			const card = (item: WorkItem) =>
-				({ ...item, source: "board" }) as WorkItem;
+			const card = (item: WorkItem) => ({ ...item, columnId: 1 }) as WorkItem;
 			const here = card(dated(build, "2026-12-11", "2026-12-12"));
 			apiMock.listWorkItems.mockResolvedValue([card(early), here]);
 			await show(here);

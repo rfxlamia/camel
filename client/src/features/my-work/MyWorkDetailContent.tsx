@@ -100,9 +100,9 @@ function DetailStateMessage({
 
 function DetailContent({ item }: { item: MyWorkItem }) {
 	const workspaceName = item.workspaceName || item.workspace.name;
-	const sourceName = item.source === "board" ? "Board" : "Tracker";
+	const sourceName = item.columnId != null ? "Board" : "Tracker";
 	const sourceContext =
-		item.source === "board" ? item.columnName || "Board" : item.status.name;
+		item.columnId != null ? item.columnName || "Board" : item.status.name;
 	const due = formatDueDate(dueValueOf(item));
 	return (
 		<div className="space-y-5 px-4 py-5 md:px-5">
@@ -180,7 +180,7 @@ function DetailSheetActions({
 			>
 				{item.parent
 					? "Open subtask"
-					: `Open in ${item.source === "board" ? "Board" : "Tracker"}`}
+					: `Open in ${item.columnId != null ? "Board" : "Tracker"}`}
 				<ArrowUpRight size={14} aria-hidden />
 			</button>
 		</footer>

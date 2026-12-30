@@ -32,7 +32,7 @@ export function UnifiedListRow({
 	const taskLink = useTaskLink();
 	const [expanded, setExpanded] = useState(false);
 	const counts = hasSubtasks(item.subtasks) ? item.subtasks : null;
-	const date = item.source === "board" ? item.dueDate : item.endDate;
+	const date = item.columnId != null ? item.dueDate : item.endDate;
 	const label = item.labels?.[0];
 
 	const owner = item.assignees?.[0];

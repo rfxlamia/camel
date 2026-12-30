@@ -57,7 +57,6 @@ const COLUMN_LESS_COUNT = 53;
 const WORK_ITEM_KEYS = [
 	"id",
 	"key",
-	"source",
 	"itemType",
 	"title",
 	"description",
@@ -268,7 +267,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		expect(items.find((i) => i.key === `${PREFIX}-900`)).toBeUndefined();
 		for (const item of items) {
 			const keyNumber = Number((item.key as string).split("-")[1]);
-			expect(item.source).toBe(keyNumber <= BOARD_COUNT ? "board" : "tracker");
+			expect(item).not.toHaveProperty("source");
+			expect(item.columnId != null).toBe(keyNumber <= BOARD_COUNT);
 		}
 
 		const board = items[0];
@@ -276,7 +276,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 		expect(board).toEqual({
 			id: expect.any(Number),
 			key: "TE-1",
-			source: "board",
+
 			itemType: "task",
 			title: "item-1",
 			description: "desc",
@@ -331,7 +331,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			dueDate: "2026-03-09",
 			startedAt: null,
 			doneAt: "2026-03-05T00:00:00.000Z",
-			source: "tracker",
+
 			itemType: "task",
 			title: "item-26",
 			description: "desc",

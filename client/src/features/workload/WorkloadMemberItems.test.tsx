@@ -23,7 +23,7 @@ const ITEMS: WorkloadItem[] = [
 	{
 		id: 11,
 		key: "RW-3",
-		source: "tracker",
+		columnId: null,
 		title: "Ship login",
 		projectId: 7,
 		projectName: "Mobile app",
@@ -34,7 +34,7 @@ const ITEMS: WorkloadItem[] = [
 	{
 		id: 12,
 		key: "RW-4",
-		source: "board",
+		columnId: 1,
 		title: "Fix header",
 		projectId: null,
 		projectName: null,

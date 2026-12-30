@@ -135,7 +135,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				(item) => item.key === card.key,
 			);
 			expect(listed).toMatchObject({
-				source: "board",
+				columnId: expect.any(Number),
 				startDate: "2026-12-08",
 				dueDate: "2026-12-12",
 			});

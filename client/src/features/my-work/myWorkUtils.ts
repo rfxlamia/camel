@@ -1,5 +1,4 @@
-import type { MyWorkScope } from "../../shared/myWorkTypes";
-import type { WorkItemSource } from "../../types";
+import type { MyWorkLocation, MyWorkScope } from "../../shared/myWorkTypes";
 
 export {
 	isMyWorkItemOverdue,
@@ -21,7 +20,7 @@ export {
 export interface MyWorkViewState {
 	scope: MyWorkScope;
 	workspaceId: number | "";
-	source: WorkItemSource | "";
+	source: MyWorkLocation | "";
 	q: string;
 	page: number;
 }
@@ -50,7 +49,7 @@ export function parseMyWorkViewState(
 		params.get("workspaceId") ?? params.get("workspace"),
 	);
 	const sourceValue = params.get("source");
-	const source: WorkItemSource | "" =
+	const source: MyWorkLocation | "" =
 		sourceValue === "board" || sourceValue === "tracker" ? sourceValue : "";
 	const pageValue = Number(params.get("page"));
 	const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? pageValue : 1;

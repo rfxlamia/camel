@@ -112,7 +112,7 @@ export async function createTask(req: CreateTaskRequest): Promise<CreatedTask> {
 		...base,
 		id: card.id,
 		key: card.key ?? null,
-		source: "board",
+		columnId,
 		inDoneColumn: false,
 	};
 }

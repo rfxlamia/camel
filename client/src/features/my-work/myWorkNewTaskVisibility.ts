@@ -3,7 +3,7 @@ import type { MyWorkViewState } from "./myWorkUtils";
 
 export interface CreatedTaskInfo {
 	workspaceId: number;
-	source: "board" | "tracker";
+	columnId: number | null;
 	title: string;
 	key?: string | null;
 	description?: string | null;
@@ -45,7 +45,11 @@ export function isCreatedTaskHiddenByView(
 	if (view.workspaceId !== "" && view.workspaceId !== created.workspaceId) {
 		return true;
 	}
-	if (view.source !== "" && view.source !== created.source) return true;
+	if (
+		view.source !== "" &&
+		view.source !== (created.columnId != null ? "board" : "tracker")
+	)
+		return true;
 	if (view.scope === "active" && created.inDoneColumn) return true;
 	const q = view.q.trim();
 	if (!q) return false;

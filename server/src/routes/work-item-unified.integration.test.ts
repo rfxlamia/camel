@@ -326,7 +326,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		await pool.query("DELETE FROM workspaces WHERE id = $1", [WORKSPACE_ID]);
 	});
 
-	it("lists board cards in GET /tracker/items with source=board", async () => {
+	it("lists board cards in GET /tracker/items with a column", async () => {
 		const createRes = await request(app)
 			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
 			.send({ columnId: inboxColumnId, title: "ppo" });
@@ -343,7 +343,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		);
 		expect(match).toMatchObject({
 			key: cardKey,
-			source: "board",
+			columnId: expect.any(Number),
 			title: "ppo",
 		});
 	});
@@ -405,7 +405,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		expect(card.rows[0]).toEqual({ column_id: columnId, status_id: statusId });
 	});
 
-	it("lists board cards in GET /work-items with source=board", async () => {
+	it("lists board cards in GET /work-items with a column", async () => {
 		const createRes = await request(app)
 			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)
 			.send({ columnId: inboxColumnId, title: "via work-items" });
@@ -420,7 +420,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		);
 		expect(match).toMatchObject({
 			key: cardKey,
-			source: "board",
+			columnId: expect.any(Number),
 			title: "via work-items",
 		});
 	});
@@ -437,7 +437,6 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		expect(getRes.status).toBe(200);
 		expect(getRes.body).toMatchObject({
 			key: cardKey,
-			source: "board",
 			columnId: inboxColumnId,
 			columnName: "Requested",
 		});
@@ -585,7 +584,6 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 			.send({ statusId: done.rows[0]!.id, version: 1 });
 		expect(patchRes.status).toBe(200);
 		expect(patchRes.body).toMatchObject({
-			source: "board",
 			columnId: finished.rows[0]!.id,
 		});
 		expect(patchRes.body.status.id).toBe(done.rows[0]!.id);
@@ -618,7 +616,6 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			);
 			expect(patchRes.status).toBe(200);
 			expect(patchRes.body).toMatchObject({
-				source: "board",
 				columnId: columns.inProgressId,
 			});
 		});
@@ -632,7 +629,6 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			);
 			expect(patchRes.status).toBe(200);
 			expect(patchRes.body).toMatchObject({
-				source: "board",
 				columnId: columns.backlogId,
 			});
 			expect(patchRes.body.status.id).toBe(statuses.canceledId);
@@ -725,7 +721,6 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			);
 			expect(patchRes.status).toBe(200);
 			expect(patchRes.body).toMatchObject({
-				source: "board",
 				columnId: columns.doneId,
 			});
 		});

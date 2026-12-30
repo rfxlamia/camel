@@ -23,7 +23,7 @@ export interface TrackerItemAssignee {
 	displayName: string;
 }
 
-export interface TrackerItem {
+export interface WorkItem {
 	id: number;
 	key: string;
 	title: string;
@@ -48,27 +48,8 @@ export interface TrackerItem {
 	updatedAt: string;
 	canonicalKey?: string;
 	redirectFrom?: string;
-}
-
-/** A Task's live Subtasks; `total` leaves the canceled ones out (#476). */
-export interface SubtaskCounts {
-	done: number;
-	total: number;
-	canceled: number;
-}
-
-/** The Task a Subtask belongs to. */
-export interface SubtaskParent {
-	id: number;
-	key: string;
-	title: string;
-}
-
-export type WorkItemSource = "board" | "tracker";
-
-export interface WorkItem extends TrackerItem {
-	source: WorkItemSource;
-	columnId?: number;
+	columnId?: number | null;
+	itemType?: "task" | "epic" | "subtask";
 	columnName?: string | null;
 	dueDate?: string | null;
 	startedAt?: string | null;
@@ -81,6 +62,21 @@ export interface WorkItem extends TrackerItem {
 	subtasks?: SubtaskCounts;
 	/** Null while its project does not use time estimates (#410). */
 	estimate?: EstimateFigures | null;
+}
+
+export type TrackerItem = WorkItem;
+/** A Task's live Subtasks; `total` leaves the canceled ones out (#476). */
+export interface SubtaskCounts {
+	done: number;
+	total: number;
+	canceled: number;
+}
+
+/** The Task a Subtask belongs to. */
+export interface SubtaskParent {
+	id: number;
+	key: string;
+	title: string;
 }
 
 /** One assignee's time for an item; null is unknown, which is not 0. */

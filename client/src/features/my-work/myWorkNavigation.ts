@@ -7,10 +7,16 @@ import {
 	useState,
 } from "react";
 import { api } from "../../api";
-import type { MyWorkIdentity, MyWorkItem } from "../../shared/myWorkTypes";
+import type {
+	MyWorkIdentity,
+	MyWorkItem,
+	MyWorkLocation,
+} from "../../shared/myWorkTypes";
 import { isSessionError } from "./myWorkSessionPredicate";
 
-export interface MyWorkDetailSelection extends MyWorkIdentity {}
+export interface MyWorkDetailSelection extends MyWorkIdentity {
+	source: MyWorkLocation;
+}
 
 export type MyWorkDetailState =
 	| { status: "loading"; item: null; error: null }

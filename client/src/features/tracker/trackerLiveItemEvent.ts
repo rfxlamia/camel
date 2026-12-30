@@ -66,7 +66,7 @@ function resolveKey(
 	if (key) return key;
 	const { trackerItemId } = event;
 	if (trackerItemId == null) return undefined;
-	return items.find((it) => it.source === "tracker" && it.id === trackerItemId)
+	return items.find((it) => it.columnId == null && it.id === trackerItemId)
 		?.key;
 }
 

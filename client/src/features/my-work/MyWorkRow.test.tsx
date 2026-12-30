@@ -22,7 +22,7 @@ function makeItem(
 		key,
 		title: `A title that stays readable for the ${source} item`,
 		description: "",
-		source,
+		columnId: source === "board" ? 1 : null,
 		status: {
 			id: source === "board" ? 17 : 4,
 			kind: "status",
@@ -45,7 +45,7 @@ function makeItem(
 		},
 		workspaceId: 7,
 		workspaceName: "A workspace with a deliberately long display name",
-		identity: { workspaceId: 7, source, key },
+		identity: { workspaceId: 7, key },
 		statusCategory: "started",
 		canMarkDone: true,
 		markDoneReason: null,
@@ -94,7 +94,7 @@ describe("MyWorkRow", () => {
 			</ul>,
 		);
 
-		const row = screen.getByTestId(`my-work-row-7-${source}-${key}`);
+		const row = screen.getByTestId(`my-work-row-7-${key}`);
 		expect(row.className).toContain("rounded-lg");
 		expect(row.className).toContain("shadow-sm");
 		expect(row.className).not.toContain("border-b");
@@ -112,9 +112,7 @@ describe("MyWorkRow", () => {
 		expect(titleElement.compareDocumentPosition(keyElement)).toBe(
 			Node.DOCUMENT_POSITION_FOLLOWING,
 		);
-		expect(
-			screen.queryByTestId(`my-work-status-7-${source}-${key}`),
-		).toBeNull();
+		expect(screen.queryByTestId(`my-work-status-7-${key}`)).toBeNull();
 		expect(doneAction.className).toContain("motion-safe:active:scale-[0.97]");
 		expect(within(row).queryByText("Board")).toBeNull();
 		expect(within(row).queryByText("Tracker")).toBeNull();
@@ -137,7 +135,7 @@ describe("MyWorkRow", () => {
 				<MyWorkRow item={makeItem("board")} showWorkspace />
 			</ul>,
 		);
-		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const row = screen.getByTestId("my-work-row-7-AT-17");
 		const name = within(row).getByText(
 			"A workspace with a deliberately long display name",
 		);
@@ -158,7 +156,7 @@ describe("MyWorkRow", () => {
 					<MyWorkRow item={makeItem("board", { dueDate, ...overrides })} />
 				</ul>,
 			);
-			return screen.getByTestId("my-work-row-7-board-AT-17");
+			return screen.getByTestId("my-work-row-7-AT-17");
 		}
 
 		it("marks an item due today with a warning chip", () => {
@@ -227,7 +225,7 @@ describe("MyWorkRow", () => {
 				/>
 			</ul>,
 		);
-		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const row = screen.getByTestId("my-work-row-7-AT-17");
 		const action = within(row).getByRole("button", { name: /Open AT-17/ });
 		const describedBy = action.getAttribute("aria-describedby");
 		expect(describedBy).toBeTruthy();
@@ -255,7 +253,7 @@ describe("MyWorkRow", () => {
 			</ul>,
 		);
 
-		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const row = screen.getByTestId("my-work-row-7-AT-17");
 		expect(within(row).queryByText("No due date")).toBeNull();
 		expect(within(row).queryByLabelText(/^Due /)).toBeNull();
 		expect(row.querySelector(".lucide-calendar-days")).toBeNull();
@@ -284,7 +282,7 @@ describe("MyWorkRow", () => {
 			</ul>,
 		);
 
-		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const row = screen.getByTestId("my-work-row-7-AT-17");
 		expect(
 			within(row).queryByRole("button", { name: /mark done/i }),
 		).toBeNull();
@@ -312,7 +310,7 @@ describe("MyWorkRow", () => {
 				/>
 			</ul>,
 		);
-		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const row = screen.getByTestId("my-work-row-7-AT-17");
 		expect(row.className).toContain("group/row");
 		expect(row.className).toContain("hover:bg-primary-100/35");
 		const toggle = within(row).getByRole("button", { name: "Change status" });
@@ -389,7 +387,7 @@ describe("MyWorkRow", () => {
 				/>
 			</ul>,
 		);
-		const row = screen.getByTestId("my-work-row-7-board-AT-17");
+		const row = screen.getByTestId("my-work-row-7-AT-17");
 		const strip = within(row).getByTestId("my-work-done-strip");
 		const toggle = within(row).getByRole("button", { name: "Change status" });
 		const reason = within(strip).getByRole("note");
@@ -407,7 +405,7 @@ describe("MyWorkRow", () => {
 			</ul>,
 		);
 
-		const status = screen.getByTestId("my-work-status-7-board-AT-17");
+		const status = screen.getByTestId("my-work-status-7-AT-17");
 		expect(status.textContent).toBe("Requested");
 		expect(status.className).not.toContain("uppercase");
 	});
@@ -431,7 +429,7 @@ describe("MyWorkRow", () => {
 				<MyWorkRow item={item} compact />
 			</ul>,
 		);
-		expect(screen.queryByTestId("my-work-status-7-board-AT-17")).toBeNull();
+		expect(screen.queryByTestId("my-work-status-7-AT-17")).toBeNull();
 		expect(screen.queryByText(/^to\s?do$/i)).toBeNull();
 	});
 });

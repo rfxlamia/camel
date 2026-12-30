@@ -85,3 +85,8 @@ export function useCardEditingLease(
 	}, [editing, cardId, write]);
 	return { begin, end, focus, blur };
 }
+
+/** Parts of the drawer that save on their own, without editing this task. */
+export function outsideCardLease(target: EventTarget): boolean {
+	return target instanceof Element && !!target.closest("[data-no-card-lease]");
+}

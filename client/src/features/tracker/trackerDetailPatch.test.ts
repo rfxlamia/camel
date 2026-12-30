@@ -27,7 +27,7 @@ describe("trackerEventKey", () => {
 				{ type: "card.updated", payload: { key: "TRK-5" } },
 				"TRK-5",
 				5,
-				"tracker",
+				null,
 			),
 		).toBe(true);
 		expect(
@@ -39,16 +39,16 @@ describe("trackerEventKey", () => {
 				},
 				"TRK-5",
 				5,
-				"tracker",
+				null,
 			),
 		).toBe(false);
 	});
 
 	it("falls back to the tracker item id for tracker-sourced items only", () => {
 		const event = { type: "tracker.updated", trackerItemId: 5 };
-		expect(trackerEventKey(event, "TRK-5", 5, "tracker")).toBe(true);
-		expect(trackerEventKey(event, "TRK-5", 5, "board")).toBe(false);
-		expect(trackerEventKey({ type: "x" }, "TRK-5", 5, "tracker")).toBe(false);
+		expect(trackerEventKey(event, "TRK-5", 5, null)).toBe(true);
+		expect(trackerEventKey(event, "TRK-5", 5, 1)).toBe(false);
+		expect(trackerEventKey({ type: "x" }, "TRK-5", 5, null)).toBe(false);
 	});
 });
 
@@ -94,7 +94,7 @@ describe("buildDraftPatch", () => {
 describe("buildDraftPatch for a board card (#266)", () => {
 	const card = {
 		...item,
-		source: "board",
+		columnId: 1,
 		startDate: null,
 		endDate: null,
 		dueDate: "2026-12-11",
@@ -166,7 +166,7 @@ describe("overtakeDraft", () => {
 	});
 
 	it("compares a board card's due date with the end field", () => {
-		const card = { ...base, source: "board", dueDate: null } as WorkItem;
+		const card = { ...base, columnId: 1, dueDate: null } as WorkItem;
 		const due = { ...card, version: 4, dueDate: "2026-02-02" } as WorkItem;
 		const draft = { ...clean, endDate: "2026-03-03" };
 		expect(overtakeDraft(null, draft, card, due)?.fields).toEqual(["endDate"]);

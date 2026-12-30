@@ -21,8 +21,8 @@ describe("MyWorkList", () => {
 
 	it("shows each row's workspace name when the list spans workspaces", () => {
 		const [first, second] = renderList([4, 9]);
-		const firstRow = screen.getByTestId(`my-work-row-4-board-${first.key}`);
-		const secondRow = screen.getByTestId(`my-work-row-9-board-${second.key}`);
+		const firstRow = screen.getByTestId(`my-work-row-4-${first.key}`);
+		const secondRow = screen.getByTestId(`my-work-row-9-${second.key}`);
 		expect(within(firstRow).getByText("Workspace 4")).toBeTruthy();
 		expect(within(secondRow).getByText("Workspace 9")).toBeTruthy();
 	});

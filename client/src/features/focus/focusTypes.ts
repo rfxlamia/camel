@@ -1,5 +1,3 @@
-import type { WorkItemSource } from "../tracker";
-
 export type FocusSessionState = "ready" | "running" | "paused" | "finished";
 
 export interface FocusSession {
@@ -8,7 +6,7 @@ export interface FocusSession {
 	accumulatedSeconds: number;
 	runningSince: string | null;
 	version: number;
-	source: WorkItemSource;
+	columnId: number | null;
 	taskId: number;
 	taskKey: string | null;
 	returnPath: string;

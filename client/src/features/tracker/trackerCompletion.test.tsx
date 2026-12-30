@@ -43,7 +43,7 @@ const subtask = (over: Partial<WorkItem> = {}) =>
 		id: 8,
 		key: "CA-8",
 		title: "Palette",
-		source: "board",
+		columnId: 1,
 		version: 6,
 		status: started,
 		parent,
@@ -53,7 +53,7 @@ const lastSubtaskGone = makeWorkItem({
 	id: 2,
 	key: "CA-2",
 	title: "Dark mode",
-	source: "board",
+	columnId: 1,
 	status: started,
 	subtasks: { done: 1, total: 1, canceled: 0 },
 });
@@ -165,7 +165,7 @@ describe("a Task with open Subtasks", () => {
 
 describe("linking an open Task to a Done Epic", () => {
 	const task = (source: "board" | "tracker") =>
-		subtask({ parent: null, source });
+		subtask({ parent: null, columnId: source === "board" ? 1 : null });
 
 	it.each([
 		"board",

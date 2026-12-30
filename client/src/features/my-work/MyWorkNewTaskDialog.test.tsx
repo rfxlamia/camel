@@ -358,7 +358,7 @@ describe("MyWorkNewTaskDialog success panel", () => {
 		expect(onCreated).toHaveBeenCalledWith({
 			id: 55,
 			key: "B-12",
-			source: "board",
+			columnId: 11,
 			workspaceId: 2,
 			title: "Ship it",
 			description: null,
@@ -376,7 +376,7 @@ describe("MyWorkNewTaskDialog success panel", () => {
 		await createInBeta();
 		fireEvent.click(screen.getByRole("button", { name: "Open in Board" }));
 		expect(onOpen).toHaveBeenCalledWith(
-			expect.objectContaining({ id: 55, source: "board", workspaceId: 2 }),
+			expect.objectContaining({ id: 55, columnId: 11, workspaceId: 2 }),
 		);
 	});
 

@@ -137,7 +137,7 @@ describe("shared My Work count", () => {
 		act(() => {
 			beginMyWorkMutation({
 				workspaceId: 2,
-				source: "tracker",
+				columnId: null,
 				key: "TW-1",
 			} as any);
 		});

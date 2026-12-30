@@ -1,11 +1,11 @@
 import { useCallback } from "react";
 import { ApiError, api } from "../../api";
-import type { FocusSession, WorkItemSource } from "../../types";
+import type { FocusSession } from "../../types";
 
 export interface FocusSessionActions {
-	focus: (params: { source: WorkItemSource; taskId: number }) => Promise<void>;
+	focus: (params: { columnId: number | null; taskId: number }) => Promise<void>;
 	switchTo: (params: {
-		source: WorkItemSource;
+		columnId: number | null;
 		taskId: number;
 		version: number;
 		sessionId: number;
@@ -55,7 +55,7 @@ export function useFocusActions({
 	const runPost = useCallback(
 		async (body: {
 			action: "focus" | "switch";
-			source: WorkItemSource;
+			columnId: number | null;
 			taskId: number;
 			version?: number;
 			sessionId?: number;
@@ -76,9 +76,7 @@ export function useFocusActions({
 					const adopted = err.session ?? null;
 					adoptSession(adopted);
 					const landedOnTarget =
-						adopted !== null &&
-						adopted.source === body.source &&
-						adopted.taskId === body.taskId;
+						adopted !== null && adopted.taskId === body.taskId;
 					if (landedOnTarget) {
 						setActionError(null);
 						return;
@@ -128,14 +126,14 @@ export function useFocusActions({
 	);
 
 	const focus = useCallback(
-		(params: { source: WorkItemSource; taskId: number }) =>
+		(params: { columnId: number | null; taskId: number }) =>
 			runPost({ action: "focus", ...params }),
 		[runPost],
 	);
 
 	const switchTo = useCallback(
 		(params: {
-			source: WorkItemSource;
+			columnId: number | null;
 			taskId: number;
 			version: number;
 			sessionId: number;

@@ -14,7 +14,7 @@ const MY_WORK_GROUP_ORDER: Record<MyWorkStatusGroup, number> = {
 };
 
 export function dueDateForComparison(item: MyWorkItem): string | null {
-	const raw = item.source === "board" ? item.dueDate : item.endDate;
+	const raw = item.columnId != null ? item.dueDate : item.endDate;
 	if (!raw) return null;
 	const dateOnly = validDateOnly(raw);
 	if (dateOnly) return dateOnly;

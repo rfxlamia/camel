@@ -183,9 +183,7 @@ beforeEach(() => {
 	live.handlers.clear();
 	vi.spyOn(api, "listWorkItems").mockResolvedValue(
 		board.flatMap(({ id, cards }) =>
-			cards.map(
-				(row) => ({ ...row, source: "board", columnId: id }) as WorkItem,
-			),
+			cards.map((row) => ({ ...row, columnId: id }) as WorkItem),
 		),
 	);
 	vi.spyOn(api, "getWorkspaceMembers").mockResolvedValue({ members: [] });
@@ -321,12 +319,12 @@ describe("BoardPageSurface filters", () => {
 		workspace.viewMode = "list";
 		workspace.loadError = true;
 		const request = vi.spyOn(api, "listWorkItems").mockResolvedValueOnce([
-			{ id: 1, key: "W-1", title: "Board item", source: "board" } as WorkItem,
+			{ id: 1, key: "W-1", title: "Board item", columnId: 1 } as WorkItem,
 			{
 				id: 2,
 				key: "W-2",
 				title: "Tracker item",
-				source: "tracker",
+				columnId: null,
 			} as WorkItem,
 		]);
 		try {
@@ -468,7 +466,7 @@ describe("workspace Tasks filtered by project (#479)", () => {
 	];
 	const unplaced = (id: number, title: string, projectId: number) => ({
 		...card(id, title, { projectId, key: `W-${id}` }),
-		source: "tracker",
+
 		status: { ...BUG, id: 1, kind: "status", name: "Backlog" },
 		columnId: null,
 	});
@@ -480,7 +478,7 @@ describe("workspace Tasks filtered by project (#479)", () => {
 		] as unknown as Awaited<ReturnType<typeof api.listTrackerProjects>>);
 		vi.mocked(api.listWorkItems).mockResolvedValue([
 			...projectBoard.flatMap(({ id, cards }) =>
-				cards.map((row) => ({ ...row, source: "board", columnId: id })),
+				cards.map((row) => ({ ...row, columnId: id })),
 			),
 			unplaced(4, "Launch idea", 31),
 			unplaced(5, "Support idea", 32),
@@ -594,9 +592,7 @@ describe("project filter while projects change elsewhere (#491)", () => {
 		workspace.viewMode = mode;
 		listProjects().mockResolvedValue(projects([31, "Launch"]));
 		vi.mocked(api.listWorkItems).mockResolvedValue(
-			dated[0]!.cards.map(
-				(row) => ({ ...row, source: "board", columnId: 1 }) as WorkItem,
-			),
+			dated[0]!.cards.map((row) => ({ ...row, columnId: 1 }) as WorkItem),
 		);
 		await renderBoard(dated);
 		fireEvent.click(
@@ -729,9 +725,7 @@ describe("sprint filter (#409)", () => {
 	async function open() {
 		answer(S4, S1);
 		vi.mocked(api.listWorkItems).mockResolvedValue(
-			cards.map(
-				(row) => ({ ...row, source: "board", columnId: 1 }) as WorkItem,
-			),
+			cards.map((row) => ({ ...row, columnId: 1 }) as WorkItem),
 		);
 		return renderBoard(sprintBoard);
 	}
@@ -774,7 +768,7 @@ describe("sprint filter (#409)", () => {
 				({
 					...row,
 					key: `CA-${row.id}`,
-					source: "board",
+
 					columnId: 1,
 				}) as WorkItem,
 		);

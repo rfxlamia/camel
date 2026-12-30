@@ -110,7 +110,6 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtasks", () => {
 			expect(res.status).toBe(201);
 			expect(res.body).toMatchObject({
 				title: "Wire form",
-				source: "board",
 				columnId: h.fx.columnId,
 				version: 1,
 				parent: { id: parent.id, key: parent.key, title: "Checkout" },

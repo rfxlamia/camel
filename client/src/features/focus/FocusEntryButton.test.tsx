@@ -75,28 +75,28 @@ describe("FocusEntryButton", () => {
 
 	it('Given board card C, When "Focus on this task", Then focus and navigate', async () => {
 		const { focus } = setupNoSession();
-		render(<FocusEntryButton source="board" taskId={481} taskKey="CA-42" />);
+		render(<FocusEntryButton columnId={1} taskId={481} taskKey="CA-42" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
 		);
 
 		await waitFor(() => {
-			expect(focus).toHaveBeenCalledWith({ source: "board", taskId: 481 });
+			expect(focus).toHaveBeenCalledWith({ columnId: 1, taskId: 481 });
 		});
 		expect(mockNavigate).toHaveBeenCalledWith("/focus");
 	});
 
 	it('Given tracker item T, When "Focus on this task", Then tracker source is preserved', async () => {
 		const { focus } = setupNoSession();
-		render(<FocusEntryButton source="tracker" taskId={77} taskKey="CAM-42" />);
+		render(<FocusEntryButton columnId={null} taskId={77} taskKey="CAM-42" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
 		);
 
 		await waitFor(() => {
-			expect(focus).toHaveBeenCalledWith({ source: "tracker", taskId: 77 });
+			expect(focus).toHaveBeenCalledWith({ columnId: null, taskId: 77 });
 		});
 		expect(mockNavigate).toHaveBeenCalledWith("/focus");
 	});
@@ -105,7 +105,7 @@ describe("FocusEntryButton", () => {
 		const focus = vi.fn();
 		const switchTo = vi.fn();
 		mockUseFocusSession.mockReturnValue({
-			session: makeSession({ state: "ready", source: "board", taskId: 481 }),
+			session: makeSession({ state: "ready", columnId: 1, taskId: 481 }),
 			loading: false,
 			actionError: null,
 			focus,
@@ -119,7 +119,7 @@ describe("FocusEntryButton", () => {
 			focusModeEnabled: true,
 		});
 
-		render(<FocusEntryButton source="board" taskId={481} taskKey="CA-42" />);
+		render(<FocusEntryButton columnId={1} taskId={481} taskKey="CA-42" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
@@ -134,7 +134,7 @@ describe("FocusEntryButton", () => {
 	it("Given Running on A, When focus on B and confirm, Then switchTo after dialog", async () => {
 		const active = makeSession({
 			state: "running",
-			source: "board",
+			columnId: 1,
 			taskId: 10,
 			version: 5,
 			accumulatedSeconds: 300,
@@ -168,7 +168,7 @@ describe("FocusEntryButton", () => {
 			focusModeEnabled: true,
 		});
 
-		render(<FocusEntryButton source="board" taskId={481} taskKey="CA-99" />);
+		render(<FocusEntryButton columnId={1} taskId={481} taskKey="CA-99" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
@@ -183,7 +183,7 @@ describe("FocusEntryButton", () => {
 
 		await waitFor(() => {
 			expect(switchTo).toHaveBeenCalledWith({
-				source: "board",
+				columnId: 1,
 				taskId: 481,
 				version: 5,
 				sessionId: 1,
@@ -195,7 +195,7 @@ describe("FocusEntryButton", () => {
 	it("Given Paused session on A, When focus on B is cancelled, Then A remains untouched", async () => {
 		const active = makeSession({
 			state: "paused",
-			source: "board",
+			columnId: 1,
 			taskId: 10,
 			version: 3,
 			accumulatedSeconds: 420,
@@ -228,7 +228,7 @@ describe("FocusEntryButton", () => {
 			focusModeEnabled: true,
 		});
 
-		render(<FocusEntryButton source="board" taskId={481} taskKey="CA-99" />);
+		render(<FocusEntryButton columnId={1} taskId={481} taskKey="CA-99" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
@@ -275,7 +275,7 @@ describe("FocusEntryButton", () => {
 			focusModeEnabled: true,
 		});
 
-		render(<FocusEntryButton source="tracker" taskId={77} taskKey="CAM-42" />);
+		render(<FocusEntryButton columnId={null} taskId={77} taskKey="CAM-42" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
@@ -291,7 +291,7 @@ describe("FocusEntryButton", () => {
 	it("toasts when focus() rejects with a transport error", async () => {
 		const { focus } = setupNoSession();
 		focus.mockRejectedValue(new TypeError("Failed to fetch"));
-		render(<FocusEntryButton source="board" taskId={481} taskKey="CA-42" />);
+		render(<FocusEntryButton columnId={1} taskId={481} taskKey="CA-42" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
@@ -309,7 +309,7 @@ describe("FocusEntryButton", () => {
 	it("toasts when switchTo rejects with a transport error", async () => {
 		const active = makeSession({
 			state: "running",
-			source: "board",
+			columnId: 1,
 			taskId: 10,
 			version: 5,
 		});
@@ -343,7 +343,7 @@ describe("FocusEntryButton", () => {
 			focusModeEnabled: true,
 		});
 
-		render(<FocusEntryButton source="board" taskId={481} taskKey="CA-99" />);
+		render(<FocusEntryButton columnId={1} taskId={481} taskKey="CA-99" />);
 
 		fireEvent.click(
 			screen.getByRole("button", { name: /focus on this task/i }),
@@ -370,7 +370,7 @@ describe("FocusEntryButton", () => {
 			focusModeEnabled: false,
 		});
 
-		render(<FocusEntryButton source="board" taskId={481} taskKey="CA-42" />);
+		render(<FocusEntryButton columnId={1} taskId={481} taskKey="CA-42" />);
 
 		expect(
 			screen.queryByRole("button", { name: /focus on this task/i }),

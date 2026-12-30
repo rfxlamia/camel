@@ -39,7 +39,7 @@ function item(patch: Partial<WorkItem> & { id: number }): WorkItem {
 		version: 1,
 		createdAt: "2026-12-01T00:00:00Z",
 		updatedAt: "2026-12-01T00:00:00Z",
-		source: "tracker",
+		columnId: null,
 		...patch,
 	} as WorkItem;
 }
@@ -93,13 +93,13 @@ describe("itemDates", () => {
 			end: "2026-12-10",
 		});
 		expect(
-			itemDates(item({ id: 1, source: "board", dueDate: "2026-12-11" })),
+			itemDates(item({ id: 1, columnId: 1, dueDate: "2026-12-11" })),
 		).toEqual({ start: "2026-12-11", end: "2026-12-11" });
 		expect(
 			itemDates(
 				item({
 					id: 1,
-					source: "board",
+					columnId: 1,
 					startDate: "2026-12-01",
 					dueDate: "2026-12-11",
 				}),

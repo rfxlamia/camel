@@ -18,7 +18,7 @@ const status = {
 };
 
 function item(overrides: Partial<WorkItem> & { key: string }): WorkItem {
-	return makeWorkItem({ id: 1, status, source: "board", ...overrides });
+	return makeWorkItem({ id: 1, status, columnId: 1, ...overrides });
 }
 
 function deferred<T>() {
@@ -63,7 +63,7 @@ function harness(
 describe("classifyLiveItemEvent", () => {
 	const items = [
 		item({ key: "CA-1" }),
-		item({ key: "CA-2", id: 42, source: "tracker" }),
+		item({ key: "CA-2", id: 42, columnId: null }),
 	];
 	const none = new Set<string>();
 
