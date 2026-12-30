@@ -22,6 +22,7 @@
 |C2|Board native|2|1|DONE|cc259e10|
 |C3|My Work and legacy|1,3|—|DONE|ac1f636b|
 |C4|Cross-route verification|4|—|DONE|2395175a|
+|C5|Timeline alias consistency and Subtask coverage|—|1,2,4|DONE|c4c91998|
 
 ## Log
 
@@ -134,6 +135,52 @@ modules/my-work/my-work.merged.integration.test
       Tests  9 passed (9)
 lib/card-response.test
       Tests  7 passed (7)
+> camel-kanban@0.1.0 check:inline-400
+> node scripts/check-inline-400.mjs
+
+```
+
+## Final evidence
+
+Independent audit on fee26e8c (code c4c91998) MET AC1–4, no closing keywords. Review PASS and both notes addressed. Bug hunt Medium reproduced before C5, saved 2026-12-25 shown 2026-12-20. After C5 saved and shown 2026-12-25. Four client regression tests failed before C5 and pass after. No visual change from main. Ardia PR demo Timeline inspected. 19 files, 5 chunks, 10 agents. Increment only, epic stays open.
+
+make typecheck, make check and make test-gate exited 0. Focused: make test-focused WORKSPACE=client for first four suites, RUN_INTEGRATION=1 make test-focused WORKSPACE=server for remaining suites, FILE=src/<below>.ts.
+
+```
+ℹ pass 241
+      Tests  2078 passed | 93 skipped (2171)
+      Tests  4479 passed (4479)
+ℹ pass 192
+shared/workItemMutations
+      Tests  11 passed (11)
+features/tracker/trackerItemPatch
+      Tests  7 passed (7)
+features/tracker/timelineReschedule
+      Tests  10 passed (10)
+features/tracker/trackerTimelineModel
+      Tests  13 passed (13)
+lib/card-response.integration.test
+      Tests  1 passed (1)
+lib/card-response.test
+      Tests  7 passed (7)
+lib/work-item-serializers.checklist.test
+      Tests  3 passed (3)
+lib/work-items.merged.integration.test
+      Tests  5 passed (5)
+modules/board/board.test
+      Tests  11 passed (11)
+modules/board/column-less-card-routes.integration.test
+      Tests  3 passed (3)
+modules/my-work/my-work.merged.integration.test
+      Tests  9 passed (9)
+modules/my-work/my-work.pagination.test
+      Tests  4 passed (4)
+modules/tracker/tracker-items.integration.test
+      Tests  20 passed (20)
+modules/tracker/tracker-items.serialize.test
+      Tests  3 passed (3)
+modules/tracker/tracker-items.write.test
+      Tests  19 passed (19)
 > camel-kanban@0.1.0 check:inline-400
 > node scripts/check-inline-400.mjs
 
