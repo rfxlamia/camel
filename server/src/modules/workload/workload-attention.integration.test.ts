@@ -188,18 +188,20 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("work needing attention", () => {
 	it("lists only unfinished items due before today, oldest first", async () => {
 		const items = await listOverdueItems(executor, utcWs, NOW);
 		expect(items.map((i) => i.title)).toEqual([
+			"Board end date only",
+			"Tracker due date only",
 			"Late in deleted project",
 			"Tracker late",
 			"Board late",
 			"Tied late",
 		]);
-		expect(items[0]).toMatchObject({
+		expect(items[2]).toMatchObject({
 			source: "tracker",
 			projectId: null,
 			projectName: null,
 			dueDate: "2026-12-07",
 		});
-		expect(items[2]).toMatchObject({ source: "board", dueDate: "2026-12-09" });
+		expect(items[4]).toMatchObject({ source: "board", dueDate: "2026-12-09" });
 	});
 
 	it("lists only unfinished board cards started over 7 days ago, oldest first", async () => {

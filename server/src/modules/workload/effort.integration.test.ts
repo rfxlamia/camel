@@ -145,14 +145,14 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planned effort", () => {
 		await add("board", {
 			column,
 			due: "2026-12-09",
-			end: "2026-12-30",
+			end: "2026-12-09",
 			assignees: [alice, bob, gone],
 			estimate: { [alice]: 60, [gone]: 999 },
 		});
 		await add("tracker", {
 			project: web,
 			start: "2026-12-07",
-			due: "2026-12-30",
+			due: "2026-12-10",
 			end: "2026-12-10",
 			estimate: { [alice]: 120 },
 		});
@@ -248,7 +248,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planned effort", () => {
 		expect(minutes("no subtasks left")).toEqual({ [alice]: null });
 	});
 
-	it("takes due_date on the Board, end_date in the Tracker", () => {
+	it("reads the same deadline on Board and Tracker", () => {
 		expect(of("board")[0].dueDate).toBe("2026-12-09");
 		expect(of("tracker")[0]).toMatchObject({
 			startDate: "2026-12-07",

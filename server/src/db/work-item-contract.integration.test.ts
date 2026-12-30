@@ -192,6 +192,58 @@ describe.skipIf(!runIntegration)("work-item single-table contract", () => {
 		await pool.end();
 	});
 
+	it("backfills archived dates and synchronizes bulk writes and clears", async () => {
+		const scratch = await createScratchSchema("wic_dates");
+		const q = scratch.client;
+		try {
+			await applySchema(q);
+			const seed = await seedWorkspace(scratch);
+			await q.query("DROP TRIGGER IF EXISTS cards_sync_dates ON cards");
+			const id = await insertCard(scratch, seed, 1);
+			await insertCard(scratch, seed, 2);
+			await q.query(
+				"INSERT INTO tracker_projects(workspace_id,name,position) VALUES ($1,'p',1)",
+				[seed.workspaceId],
+			);
+			await q.query(
+				"UPDATE cards SET project_id = (SELECT id FROM tracker_projects), due_date='2026-01-01' WHERE id=$1",
+				[id],
+			);
+			await q.query(
+				"UPDATE cards SET end_date='2026-01-02' WHERE key_number=2",
+			);
+			await q.query("UPDATE tracker_projects SET archived_at=now()");
+			await applySchema(q);
+			await applySchema(q);
+			const dates = async () =>
+				(
+					await q.query(
+						"SELECT due_date::text, end_date::text FROM cards ORDER BY id",
+					)
+				).rows;
+			expect(await dates()).toEqual(
+				["2026-01-01", "2026-01-02"].map((date) => ({
+					due_date: date,
+					end_date: date,
+				})),
+			);
+			await expect(
+				q.query("UPDATE cards SET title='blocked' WHERE id=$1", [id]),
+			).rejects.toMatchObject({ constraint: "project_archived" });
+			await q.query("UPDATE tracker_projects SET archived_at=NULL");
+			await q.query("UPDATE cards SET due_date='2026-02-01'");
+			expect(await dates()).toEqual(
+				Array(2).fill({ due_date: "2026-02-01", end_date: "2026-02-01" }),
+			);
+			await q.query("UPDATE cards SET end_date=NULL");
+			expect(await dates()).toEqual(
+				Array(2).fill({ due_date: null, end_date: null }),
+			);
+		} finally {
+			await scratch.drop();
+		}
+	});
+
 	describe("on a freshly migrated database", () => {
 		let scratch: ScratchSchema;
 		let seed: Seed;

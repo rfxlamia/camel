@@ -2684,6 +2684,29 @@ BEGIN
   RETURN NEW;
 END $cards_check_archived$;
 DROP TRIGGER IF EXISTS cards_check_archived ON cards;
+
+-- Backfill archived items too, before restoring the write guard.
+UPDATE cards SET end_date = COALESCE(end_date, due_date),
+                 due_date = COALESCE(due_date, end_date)
+WHERE (end_date IS NULL) <> (due_date IS NULL);
+
+-- Keep legacy writers compatible until the contract release (#663).
+CREATE OR REPLACE FUNCTION cards_sync_dates() RETURNS trigger
+LANGUAGE plpgsql AS $sync_dates$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.end_date := COALESCE(NEW.end_date, NEW.due_date);
+  ELSIF NEW.end_date IS NOT DISTINCT FROM OLD.end_date THEN
+    NEW.end_date := NEW.due_date;
+  END IF;
+  NEW.due_date := NEW.end_date;
+  RETURN NEW;
+END $sync_dates$;
+DROP TRIGGER IF EXISTS cards_sync_dates ON cards;
+CREATE TRIGGER cards_sync_dates
+  BEFORE INSERT OR UPDATE OF due_date, end_date ON cards
+  FOR EACH ROW EXECUTE FUNCTION cards_sync_dates();
+
 CREATE TRIGGER cards_check_archived
   BEFORE INSERT OR UPDATE ON cards
   FOR EACH ROW EXECUTE FUNCTION cards_check_archived();
