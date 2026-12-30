@@ -14,6 +14,7 @@ export { cardAttachmentsRouter } from "./card-attachments.js";
 export { publishCardWorkspaceEvent } from "./card-events.js";
 export { announceCardDeleted, softDeleteCard } from "./card-soft-delete.js";
 export { batchUpdateCardPositions, cardsRouter } from "./cards.js";
+export { patchBoardFields } from "./cards-update.js";
 export { announceMappedMoves } from "./column-mapping-announce.js";
 export {
 	applyColumnMapping,

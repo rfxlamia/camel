@@ -222,6 +222,21 @@ describe("api compatibility surface", () => {
 });
 
 describe("shared request boundary", () => {
+	it("encodes the fallback workspace prefix in a work item PATCH", async () => {
+		mockFetch.mockResolvedValueOnce({
+			ok: true,
+			status: 200,
+			json: async () => ({}),
+		});
+		const { api } = await import("./api");
+		await api.updateWorkItem(7, "?-1", { title: "New", version: 1 });
+		const [path, options] = mockFetch.mock.calls.at(-1)!;
+		const url = new URL(path, "https://example.test");
+		expect(options.method).toBe("PATCH");
+		expect(url.pathname).toBe("/api/workspaces/7/work-items/%3F-1");
+		expect(url.search).toBe("");
+	});
+
 	it("retains the status in non-JSON logo upload failures", async () => {
 		mockFetch.mockResolvedValueOnce({
 			ok: false,

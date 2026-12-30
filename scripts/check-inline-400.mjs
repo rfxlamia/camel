@@ -65,7 +65,7 @@ const ALLOWLIST = new Set(["server/src/validators/http.ts"]);
 const SKIP = /(?:\.test\.ts|\.test-support\.ts|\.d\.ts)$/;
 
 // This walk/skip logic intentionally mirrors check-event-write-routing.mjs and
-// the check-work-item-mutation-routing.mjs / check-feature-modules.mjs family.
+// check-feature-modules.mjs.
 // Those scripts run their CLI at import time and cannot be imported, so a shared
 // scripts/lib/walk.mjs extraction is deferred.
 function walk(dir, files = []) {

@@ -154,7 +154,6 @@ test("ci-ok always evaluates all jobs and rejects failures or cancellations", ()
 
 test("CI preserves all prior guard and test commands with explicit worker limits", () => {
 	for (const command of [
-		"check:mutation-routing",
 		"check:event-write-routing",
 		"check:feature-modules",
 		"check:inline-400",

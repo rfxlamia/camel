@@ -103,12 +103,10 @@ describe("Cycle A — live guard scan count (integration)", () => {
 });
 
 describe("Cycle B — Makefile and CI (unit)", () => {
-	it("Makefile check runs check:feature-modules beside check:mutation-routing", () => {
+	it("Makefile check runs check:feature-modules", () => {
 		const makefile = readFileSync(makefilePath, "utf8");
-		assert.match(makefile, /check:mutation-routing/);
 		assert.match(makefile, /check:feature-modules/);
 		const checkRecipe = makefile.match(/^check:.*(?:\n\t.*)*/m)?.[0] ?? "";
-		assert.match(checkRecipe, /check:mutation-routing/);
 		assert.match(checkRecipe, /check:feature-modules/);
 		assert.ok(
 			!/^db-up:/m.test(checkRecipe),
@@ -116,13 +114,12 @@ describe("Cycle B — Makefile and CI (unit)", () => {
 		);
 	});
 
-	it("ci.yml guards job runs check:feature-modules beside mutation-routing with full checkout", () => {
+	it("ci.yml guards job runs check:feature-modules with full checkout", () => {
 		const ci = readFileSync(ciYamlPath, "utf8");
 		const guardsBlock =
 			ci.match(
 				/^ {2}guards-lint-typecheck:\n([\s\S]*?)^ {2}server-unit:/m,
 			)?.[0] ?? "";
-		assert.match(guardsBlock, /npm run check:mutation-routing/);
 		assert.match(guardsBlock, /npm run check:feature-modules/);
 		assert.match(guardsBlock, /fetch-depth:\s*0/);
 	});

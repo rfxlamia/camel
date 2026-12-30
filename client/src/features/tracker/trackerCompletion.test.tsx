@@ -182,7 +182,7 @@ describe("linking an open Task to a Done Epic", () => {
 		await answer("Reopen and continue");
 		await waitFor(() => expect(page.applyItem).toHaveBeenCalledOnce());
 		expect(calls.map(({ path }) => path)).toEqual(
-			Array(2).fill(source === "board" ? "/cards/8" : "/work-items/CA-8"),
+			Array(2).fill("/work-items/CA-8"),
 		);
 		expect(calls[1].body).toEqual({
 			epicId: 1,

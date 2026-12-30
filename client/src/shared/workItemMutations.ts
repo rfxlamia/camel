@@ -1,4 +1,4 @@
-// Client mutation router for unified work items — see docs/pocket/adr/2026-09-board-tracker-dual-table.md (#103).
+// Shared edits use the item key. See docs/pocket/adr/2026-12-work-items-single-table.md.
 import { api } from "../api";
 import type { MyWorkItem } from "../shared/myWorkTypes";
 import type { Card, TrackerItem, WorkItem } from "../types";
@@ -8,7 +8,7 @@ import { type FollowedItem, followUpWrite } from "./workItemFollowUp";
 type TrackerItemPatch = Parameters<typeof api.updateWorkItem>[2] & {
 	dueDate?: string | null;
 };
-type CardPatch = Parameters<typeof api.updateCard>[2];
+
 export type MyWorkMutationStatus =
 	| "pending"
 	| "success"
@@ -156,49 +156,10 @@ export async function updateWorkItem(
 	item: WorkItem,
 	patch: TrackerItemPatch,
 ): Promise<WorkItem> {
-	if (item.source === "board") {
-		const cardPatch: CardPatch = {};
-		if (patch.title !== undefined) cardPatch.title = patch.title;
-		if (patch.description !== undefined) {
-			cardPatch.description = patch.description;
-		}
-		if (patch.priorityId !== undefined) cardPatch.priorityId = patch.priorityId;
-		if (patch.labelIds !== undefined) cardPatch.labelIds = patch.labelIds;
-		if (patch.projectId !== undefined) cardPatch.projectId = patch.projectId;
-		if (patch.phaseId !== undefined) cardPatch.phaseId = patch.phaseId;
-		if (patch.epicId !== undefined) cardPatch.epicId = patch.epicId;
-		if (patch.assigneeIds !== undefined) {
-			cardPatch.assigneeIds = patch.assigneeIds;
-		}
-		if (patch.startDate !== undefined) cardPatch.startDate = patch.startDate;
-		if (patch.dueDate !== undefined) cardPatch.dueDate = patch.dueDate;
-		if (patch.version !== undefined) cardPatch.version = patch.version;
-
-		const updated = await api.updateCard(workspaceId, item.id, cardPatch);
-		return {
-			...item,
-			title: updated.title,
-			description: updated.description,
-			priority: updated.priority ?? null,
-			labels: updated.labels ?? [],
-			projectId: updated.projectId ?? null,
-			phaseId: updated.phaseId ?? null,
-			epicId: updated.epicId ?? null,
-			sprintId: updated.sprintId ?? null,
-			sprintPosition: updated.sprintPosition ?? null,
-			status: updated.status ?? item.status,
-			assignees: updated.assignees,
-			version: updated.version,
-			startDate: updated.startDate ?? null,
-			dueDate: updated.dueDate,
-			endDate: updated.dueDate,
-			updatedAt: updated.updatedAt,
-		};
-	}
-
-	const { dueDate: _dueDate, ...trackerPatch } = patch;
-	const updated = await api.updateWorkItem(workspaceId, item.key, trackerPatch);
-	const result: WorkItem = { ...item, ...updated, source: "tracker" };
+	const { dueDate, ...fields } = patch;
+	if (dueDate !== undefined) fields.endDate = dueDate;
+	const updated = await api.updateWorkItem(workspaceId, item.key, fields);
+	const result: WorkItem = { ...item, ...updated };
 	followUpWorkItem(workspaceId, item, result);
 	return result;
 }
@@ -216,7 +177,7 @@ export async function updateWorkItemStatus(
 	const result: WorkItem = {
 		...item,
 		...updated,
-		source: item.source === "board" ? "board" : "tracker",
+		source: item.source,
 	};
 	followUpWorkItem(workspaceId, item, result);
 	return result;

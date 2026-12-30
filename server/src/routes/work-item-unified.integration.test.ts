@@ -443,6 +443,108 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("unified work item list", () => {
 		});
 	});
 
+	it("updates a Board card with an encoded fallback key", async () => {
+		await pool.query("UPDATE workspaces SET name='東京' WHERE id=$1", [
+			WORKSPACE_ID,
+		]);
+		const base = `/api/workspaces/${WORKSPACE_ID}`;
+		const { body: card } = await request(app)
+			.post(base + "/cards")
+			.send({ columnId: inboxColumnId, title: "Original" })
+			.expect(201);
+		expect(card.key).toMatch(/^\?-\d+$/);
+		const { body } = await request(app)
+			.patch(base + "/work-items/" + encodeURIComponent(card.key))
+			.send({ version: 1, title: "New" })
+			.expect(200);
+		expect(body).toMatchObject({
+			id: card.id,
+			key: card.key,
+			title: "New",
+			version: 2,
+		});
+	});
+
+	it("edits Board fields by key through the card writer", async () => {
+		const base = `/api/workspaces/${WORKSPACE_ID}`;
+		const { body: card } = await request(app)
+			.post(base + "/cards")
+			.send({ columnId: inboxColumnId, title: "Original" })
+			.expect(201);
+		const path = base + "/work-items/" + card.key;
+		await request(app)
+			.patch(path)
+			.send({ endDate: null, dueDate: "2027-01-02", version: 1 })
+			.expect(400);
+		const { body } = await request(app)
+			.patch(path)
+			.send({ title: "Changed", endDate: "2027-01-02", version: 1 })
+			.expect(200);
+		expect(body).toMatchObject({
+			id: card.id,
+			key: card.key,
+			title: "Changed",
+			version: 2,
+			dueDate: "2027-01-02",
+			endDate: "2027-01-02",
+		});
+		const alias = base + "/cards/" + card.id;
+		mockPublishEvent.mockClear();
+		for (const url of [path, alias]) {
+			const stale = await request(app)
+				.patch(url)
+				.send({ title: "Stale", version: 1 })
+				.expect(409);
+			expect(stale.body.code).toBe("version_conflict");
+		}
+		await request(app)
+			.patch(path)
+			.send({ columnId: inboxColumnId, title: "Invalid", version: 2 })
+			.expect(400);
+		const updates = async () =>
+			(
+				await pool.query(
+					"SELECT payload FROM card_events WHERE card_id=$1 AND event_type='update' ORDER BY id",
+					[card.id],
+				)
+			).rows;
+		expect(await updates()).toHaveLength(1);
+		expect(mockPublishEvent).not.toHaveBeenCalled();
+		const cleared = await request(app)
+			.patch(path)
+			.send({ endDate: null, version: 2 })
+			.expect(200);
+		expect(cleared.body).toMatchObject({
+			version: 3,
+			dueDate: null,
+			endDate: null,
+			title: "Changed",
+		});
+		await request(app)
+			.patch(alias)
+			.send({ dueDate: "2027-02-01", version: 3 })
+			.expect(200);
+		const again = await request(app)
+			.patch(alias)
+			.send({ dueDate: null, version: 4 })
+			.expect(200);
+		expect(again.body).toMatchObject({
+			version: 5,
+			endDate: null,
+			dueDate: null,
+		});
+		expect(await updates()).toHaveLength(4);
+		expect(mockPublishEvent).toHaveBeenCalledTimes(3);
+		expect(mockPublishEvent).toHaveBeenCalledWith(
+			WORKSPACE_ID,
+			expect.objectContaining({
+				type: "card.updated",
+				cardId: card.id,
+				payload: { key: card.key },
+			}),
+		);
+	});
+
 	it("rejects non-status PATCH on board items via tracker API", async () => {
 		const createRes = await request(app)
 			.post(`/api/workspaces/${WORKSPACE_ID}/cards`)

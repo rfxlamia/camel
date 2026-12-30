@@ -347,20 +347,12 @@ it.each([
 				: "Couldn't change the priority. Check your connection and try again.",
 		);
 		expect(screen.getByRole("button", { name: "Priority: Low" })).toBeTruthy();
-		if (source === "board") {
-			expect(saveCard).toHaveBeenCalledWith(7, 1, {
-				priorityId: 2,
-				version: 7,
-			});
-			expect(saveItem).not.toHaveBeenCalled();
-			expect(request).toHaveBeenCalledTimes(2);
-		} else {
-			expect(saveItem).toHaveBeenCalledWith(7, "W-1", {
-				priorityId: 2,
-				version: 7,
-			});
-			expect(saveCard).not.toHaveBeenCalled();
-		}
+		expect(saveItem).toHaveBeenCalledWith(7, "W-1", {
+			priorityId: 2,
+			version: 7,
+		});
+		expect(saveCard).not.toHaveBeenCalled();
+		if (source === "board") expect(request).toHaveBeenCalledTimes(2);
 	} finally {
 		request.mockRestore();
 		saveCard.mockRestore();

@@ -258,7 +258,7 @@ test("Epics gather, group and filter tasks, and a member completes them", async 
 		const saved = page.waitForResponse(
 			(res) =>
 				res.request().method() === "PATCH" &&
-				new URL(res.url()).pathname === wsPath(`/cards/${form.id}`),
+				new URL(res.url()).pathname === wsPath(`/work-items/${form.key}`),
 		);
 		await page
 			.getByRole("option", { name: `${checkout.key} ${CHECKOUT}` })

@@ -101,7 +101,7 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 			expect(await h.stored(child.id)).toEqual(before);
 		});
 
-		it("refuses dependencies, Tracker order and Tracker field edits", async () => {
+		it("refuses dependencies, Tracker order and inherited field edits", async () => {
 			for (const [predecessorId, successorId] of [
 				[child.id, parent.id],
 				[parent.id, child.id],
@@ -124,8 +124,8 @@ describe.runIf(process.env.RUN_INTEGRATION)("subtask writes", () => {
 			const edit = await h.patch(`/work-items/${child.key}`, {
 				projectId: h.project,
 			});
-			expect(edit.status).toBe(409);
-			expect(edit.body.code).toBe("board_item_use_card_api");
+			expect(edit.status).toBe(400);
+			expect(edit.body.error).toBe(INHERITED);
 			expect((await h.stored(child.id)).version).toBe(1);
 		});
 

@@ -11,6 +11,7 @@ import {
 import { publishReopenedAncestors } from "../../lib/ancestor-reopening-events.js";
 import { publishEvent } from "../../realtime.js";
 import { parseWith, sendValidationError } from "../../validators/http.js";
+import { patchBoardFields } from "../board/index.js";
 import { resolveWorkItemByKey } from "./tracker-item-route-helpers.js";
 import { statusIdField } from "./tracker-schemas.js";
 
@@ -25,7 +26,7 @@ type BoardCardUpdateContext = {
 	keyNumber: number;
 };
 
-/** Tracker-route PATCH of a board-native item: only status changes are allowed. */
+/** Canonical field edits share the Board writer. Status changes also move the card. */
 export async function updateBoardCardViaTracker(
 	req: Request,
 	res: Response,
@@ -40,6 +41,26 @@ export async function updateBoardCardViaTracker(
 ) {
 	const { workspaceId } = req.workspace!;
 	const actor = req.user!;
+	if (
+		req.canonicalWorkItemsRoute &&
+		!req.legacyTrackerPath &&
+		!("statusId" in body)
+	) {
+		if ("columnId" in body || "column_id" in body)
+			return sendValidationError(res, {
+				error: "Column changes require a status or move.",
+			});
+		if ("endDate" in body && "dueDate" in body && body.endDate !== body.dueDate)
+			return sendValidationError(res, {
+				error: "endDate and dueDate must match.",
+			});
+		return patchBoardFields(
+			req,
+			res,
+			boardCard.id,
+			"endDate" in body ? { ...body, dueDate: body.endDate } : body,
+		);
+	}
 	const allowedKeys = new Set([
 		"version",
 		"statusId",

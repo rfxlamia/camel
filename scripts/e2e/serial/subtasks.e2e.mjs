@@ -261,7 +261,7 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 
 		await openItem(subtasks[PALETTE]);
 		await page.getByRole("button", { name: "Assignee", exact: true }).click();
-		const assigned = answerTo("PATCH", `/cards/${subtasks[PALETTE].id}`);
+		const assigned = answerTo("PATCH", `/work-items/${subtasks[PALETTE].key}`);
 		await page.getByRole("option", { name: /Demo/ }).click();
 		assert.equal((await assigned).status(), 200, "assigning it succeeds");
 
@@ -407,7 +407,7 @@ test("a Task's Subtasks are planned, finished and reopened", async (t) => {
 		assert.deepEqual(await stored(), before);
 
 		await ask();
-		const moved = answerTo("PATCH", `/cards/${task.id}`);
+		const moved = answerTo("PATCH", `/work-items/${task.key}`);
 		await question.getByRole("button", { name: "Move task" }).click();
 		const answer = await moved;
 		assert.equal(answer.status(), 200, await answer.text());

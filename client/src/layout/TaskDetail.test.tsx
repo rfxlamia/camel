@@ -475,19 +475,21 @@ describe("TaskDetail", () => {
 		await reload({ version: 3, status: inProgress, description: "theirs" });
 		await reload({ version: 4, status: backlog, description: "theirs" });
 
-		mockUpdateCard.mockRejectedValueOnce(
+		mockUpdateTrackerItem.mockRejectedValueOnce(
 			new ApiError("stale", 409, "version_conflict"),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /save/i }));
 		await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
-		expect(mockUpdateCard.mock.calls[0][2]).toMatchObject({ version: 2 });
+		expect(mockUpdateTrackerItem.mock.calls[0][2]).toMatchObject({
+			version: 2,
+		});
 		expect(screen.getByDisplayValue("my text")).toBeTruthy();
 
 		// Told about it, the member can save on purpose.
-		mockUpdateCard.mockResolvedValueOnce({ ...board, version: 5 });
+		mockUpdateTrackerItem.mockResolvedValueOnce({ ...board, version: 5 });
 		fireEvent.click(await screen.findByRole("button", { name: /save/i }));
-		await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
-		expect(mockUpdateCard.mock.calls[1][2]).toMatchObject({
+		await waitFor(() => expect(mockUpdateTrackerItem).toHaveBeenCalledTimes(2));
+		expect(mockUpdateTrackerItem.mock.calls[1][2]).toMatchObject({
 			description: "my text",
 			version: 4,
 		});
@@ -505,16 +507,16 @@ describe("TaskDetail", () => {
 			version: 2,
 			description: "theirs",
 		});
-		mockUpdateCard.mockRejectedValueOnce(
+		mockUpdateTrackerItem.mockRejectedValueOnce(
 			new ApiError("stale", 409, "version_conflict"),
 		);
 		fireEvent.click(screen.getByRole("button", { name: /save/i }));
 		await waitFor(() => expect(mockShowToast).toHaveBeenCalled());
 		await act(async () => {});
-		mockUpdateCard.mockResolvedValueOnce({ ...board, version: 3 });
+		mockUpdateTrackerItem.mockResolvedValueOnce({ ...board, version: 3 });
 		fireEvent.click(screen.getByRole("button", { name: /save/i }));
-		await waitFor(() => expect(mockUpdateCard).toHaveBeenCalledTimes(2));
-		expect(mockUpdateCard.mock.calls[1][2]).toMatchObject({
+		await waitFor(() => expect(mockUpdateTrackerItem).toHaveBeenCalledTimes(2));
+		expect(mockUpdateTrackerItem.mock.calls[1][2]).toMatchObject({
 			description: "my text",
 			version: 2,
 		});
@@ -1004,8 +1006,8 @@ describe("TaskDetail Epic (#475)", () => {
 		[
 			"board card",
 			{ ...inProject, source: "board", columnId: 3 },
-			mockUpdateCard,
-			42,
+			mockUpdateTrackerItem,
+			"CK-42",
 		],
 	])("sets, changes and clears the Epic of a %s", async (_kind, start, update, target) => {
 		mockGetTrackerItem.mockResolvedValue(start);
@@ -1433,8 +1435,8 @@ describe("TaskDetail board card schedule (#266)", () => {
 		);
 	});
 
-	it("saves a start date through the card PATCH and settles the draft", async () => {
-		mockUpdateCard.mockResolvedValue({
+	it("saves a start date through the key PATCH and settles the draft", async () => {
+		mockUpdateTrackerItem.mockResolvedValue({
 			...card,
 			startDate: "2026-12-07",
 			version: 2,
@@ -1445,7 +1447,7 @@ describe("TaskDetail board card schedule (#266)", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: /save/i }));
 		await waitFor(() =>
-			expect(mockUpdateCard).toHaveBeenCalledWith(7, 42, {
+			expect(mockUpdateTrackerItem).toHaveBeenCalledWith(7, "CA-42", {
 				title: "Workspace Rename",
 				description: "details",
 				startDate: "2026-12-07",
@@ -1458,11 +1460,11 @@ describe("TaskDetail board card schedule (#266)", () => {
 		expect((screen.getByLabelText(/due date/i) as HTMLInputElement).value).toBe(
 			"2026-12-11",
 		);
-		expect(mockUpdateTrackerItem).not.toHaveBeenCalled();
+		expect(mockUpdateCard).not.toHaveBeenCalled();
 	});
 
-	it("sends only dueDate when just the due date changes", async () => {
-		mockUpdateCard.mockResolvedValue({
+	it("sends only endDate when just the due date changes", async () => {
+		mockUpdateTrackerItem.mockResolvedValue({
 			...card,
 			dueDate: "2026-12-14",
 			version: 2,
@@ -1473,10 +1475,10 @@ describe("TaskDetail board card schedule (#266)", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: /save/i }));
 		await waitFor(() =>
-			expect(mockUpdateCard).toHaveBeenCalledWith(7, 42, {
+			expect(mockUpdateTrackerItem).toHaveBeenCalledWith(7, "CA-42", {
 				title: "Workspace Rename",
 				description: "details",
-				dueDate: "2026-12-14",
+				endDate: "2026-12-14",
 				version: 1,
 			}),
 		);
@@ -1484,14 +1486,14 @@ describe("TaskDetail board card schedule (#266)", () => {
 
 	it("clears a start date with null", async () => {
 		mockGetTrackerItem.mockResolvedValue({ ...card, startDate: "2026-12-07" });
-		mockUpdateCard.mockResolvedValue({ ...card, version: 2 });
+		mockUpdateTrackerItem.mockResolvedValue({ ...card, version: 2 });
 		await renderCard();
 		fireEvent.change(screen.getByLabelText(/start date/i), {
 			target: { value: "" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: /save/i }));
 		await waitFor(() =>
-			expect(mockUpdateCard).toHaveBeenCalledWith(7, 42, {
+			expect(mockUpdateTrackerItem).toHaveBeenCalledWith(7, "CA-42", {
 				title: "Workspace Rename",
 				description: "details",
 				startDate: null,
@@ -1501,7 +1503,7 @@ describe("TaskDetail board card schedule (#266)", () => {
 	});
 
 	it("shows the server's 400 inline when the start is after the due date", async () => {
-		mockUpdateCard.mockRejectedValue(
+		mockUpdateTrackerItem.mockRejectedValue(
 			new ApiError("start date must not be after due date", 400),
 		);
 		await renderCard();
