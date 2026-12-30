@@ -5,7 +5,7 @@ import {
 	type ChecklistCountsRow,
 	checklistCounts,
 } from "./checklist-counts.js";
-import type { TrackerItemAssignee } from "./tracker-assignees.js";
+
 import {
 	serializeVocabulary,
 	type VocabularyRow,
@@ -19,6 +19,7 @@ export type WorkItemSource = "board" | "tracker";
 
 export type TrackerItemRow = {
 	id: number;
+	item_type?: "task" | "epic" | "subtask";
 	key_number: number;
 	title: string;
 	description: string;
@@ -51,6 +52,7 @@ export type TrackerItemRow = {
 
 export type BoardWorkItemRow = {
 	id: number;
+	item_type?: "task" | "epic" | "subtask";
 	key_number: number;
 	title: string;
 	description: string;
@@ -143,26 +145,40 @@ function serializePriority(row: {
 	});
 }
 
-export function serializeTrackerWorkItem(
-	row: TrackerItemRow,
+export function serializeWorkItem(
+	row: TrackerItemRow | BoardWorkItemRow,
 	prefix: string,
-	assignees: TrackerItemAssignee[],
+	assignees: CardAssignee[],
 	labels: VocabularyRow[] = [],
 	opts?: { redirectFrom?: string },
 ) {
 	const key = formatKey(prefix, row.key_number);
+	const columnId = "column_id" in row ? row.column_id : null;
+	const endDate = formatDateOnly(
+		"due_date" in row && columnId != null
+			? row.due_date
+			: "end_date" in row
+				? row.end_date
+				: null,
+	);
+	const doneAt =
+		(
+			row.done_at ?? ("completed_at" in row ? row.completed_at : null)
+		)?.toISOString() ?? null;
 	const body: Record<string, unknown> = {
 		id: row.id,
 		key,
-		source: "tracker" as const,
+		// Deprecated until #664 increment 5 removes the client routing dependency.
+		source: columnId == null ? "tracker" : "board",
+		itemType: row.item_type ?? "task",
 		title: row.title,
 		description: row.description,
 		projectId: row.project_id,
 		phaseId: row.phase_id,
 		epicId: row.epic_id,
-		startDate: formatDateOnly(row.start_date),
-		endDate: formatDateOnly(row.end_date),
-		completedAt: row.completed_at?.toISOString() ?? null,
+		startDate: formatDateOnly(row.start_date ?? null),
+		endDate,
+		completedAt: doneAt,
 		position: row.position,
 		status: serializeStatus(row),
 		priority: serializePriority(row),
@@ -173,6 +189,12 @@ export function serializeTrackerWorkItem(
 		updatedAt: serializeUpdatedAt(row),
 		checklist: checklistCounts(row),
 		...serializeSubtaskFields(row, prefix),
+		columnId,
+		columnName:
+			columnId == null ? null : "column_name" in row ? row.column_name : null,
+		dueDate: endDate,
+		startedAt: row.started_at?.toISOString() ?? null,
+		doneAt,
 	};
 	if (opts?.redirectFrom) {
 		body.canonicalKey = key;
@@ -180,6 +202,9 @@ export function serializeTrackerWorkItem(
 	}
 	return body;
 }
+
+export const serializeBoardWorkItem = serializeWorkItem;
+export const serializeTrackerWorkItem = serializeWorkItem;
 
 export function legacyTrackerItemResponse(
 	item: Record<string, unknown>,
@@ -194,49 +219,6 @@ export function legacyTrackerItemResponse(
 		};
 	const { source: _source, ...legacy } = item;
 	return legacy;
-}
-
-export function serializeBoardWorkItem(
-	row: BoardWorkItemRow,
-	prefix: string,
-	assignees: CardAssignee[],
-	labels: VocabularyRow[] = [],
-	opts?: { redirectFrom?: string },
-) {
-	const key = formatKey(prefix, row.key_number);
-	const body: Record<string, unknown> = {
-		id: row.id,
-		key,
-		source: "board" as const,
-		title: row.title,
-		description: row.description,
-		projectId: row.project_id,
-		phaseId: row.phase_id,
-		epicId: row.epic_id,
-		startDate: formatDateOnly(row.start_date ?? null),
-		endDate: null,
-		completedAt: null,
-		position: row.position,
-		status: serializeStatus(row),
-		priority: serializePriority(row),
-		labels: labels.map(serializeVocabulary),
-		assignees,
-		version: row.version,
-		createdAt: row.created_at.toISOString(),
-		updatedAt: serializeUpdatedAt(row),
-		checklist: checklistCounts(row),
-		...serializeSubtaskFields(row, prefix),
-		columnId: row.column_id,
-		columnName: row.column_name,
-		dueDate: row.due_date,
-		startedAt: row.started_at?.toISOString() ?? null,
-		doneAt: row.done_at?.toISOString() ?? null,
-	};
-	if (opts?.redirectFrom) {
-		body.canonicalKey = key;
-		body.redirectFrom = opts.redirectFrom;
-	}
-	return body;
 }
 
 /** Row shape of the merged `cards` read: board cards and column-less items. */
@@ -260,16 +242,10 @@ export function serializeMergedWorkItem(
 	assignees: CardAssignee[],
 	labels: VocabularyRow[] = [],
 ) {
-	if (row.column_id == null) {
-		return serializeTrackerWorkItem(
-			{ ...row, position: row.plan_position },
-			prefix,
-			assignees,
-			labels,
-		);
-	}
-	return serializeBoardWorkItem(
-		{ ...row, column_id: row.column_id },
+	return serializeWorkItem(
+		row.column_id == null
+			? { ...row, position: row.plan_position }
+			: { ...row, column_id: row.column_id },
 		prefix,
 		assignees,
 		labels,

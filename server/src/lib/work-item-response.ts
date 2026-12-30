@@ -35,6 +35,7 @@ export function selectBoardWorkItemRows(dbExec: DBExecutor) {
 		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.select([
 			"c.id",
+			"c.item_type",
 			"c.key_number",
 			"c.title",
 			"c.description",
@@ -83,6 +84,7 @@ export function selectWorkItemRows(dbExec: DBExecutor) {
 		.leftJoin("cards as par", "par.id", "c.parent_id")
 		.select([
 			"c.id",
+			"c.item_type",
 			"c.key_number",
 			"c.title",
 			"c.description",
