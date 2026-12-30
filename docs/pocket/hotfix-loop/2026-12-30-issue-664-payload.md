@@ -111,3 +111,30 @@ modules/tracker/tracker-items.write.test
 > node scripts/check-inline-400.mjs
 
 ```
+
+Initial audit 9c1f91f7 all MET, review PASS. Medium reproduced via actual updateWorkItem and itemDates: saved 2026-12-25 shown 2026-12-20. Two review notes on fallback duplication and real Subtask coverage.
+
+C5 IN_PROGRESS, hardening, agents 6–9 including reviews, plan APPROVED round 1.
+- In shared/workItemMutations.ts return matching endDate with saved Board dueDate including clear, keep request routing unchanged.
+- In trackerItemPatch.ts mirror optimistic date and rollback alias for Board dueDate and Tracker endDate edits, keep request source-specific and preserve unrelated fields.
+- Add regression tests for saved, optimistic, rollback and clears. Verify Timeline dates via focused tests, repro, make check, typecheck and UI screenshot. Also address review notes by using computeCardUpdatedAt fallback in shared server serializer and exercise real Subtask in cross-route test.
+
+C5 c4c91998 RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/<below>.ts and make check (exit 0)
+
+```
+shared/workItemMutations
+      Tests  11 passed (11)
+features/tracker/trackerItemPatch
+      Tests  7 passed (7)
+features/tracker/timelineReschedule
+      Tests  10 passed (10)
+features/tracker/trackerTimelineModel
+      Tests  13 passed (13)
+modules/my-work/my-work.merged.integration.test
+      Tests  9 passed (9)
+lib/card-response.test
+      Tests  7 passed (7)
+> camel-kanban@0.1.0 check:inline-400
+> node scripts/check-inline-400.mjs
+
+```
