@@ -112,7 +112,7 @@ export function useUnplacedTasks(
 			columns?.flatMap((column) => column.cards.map((card) => card.id)),
 		);
 		const tasks = items.filter(
-			(item) => item.source === "tracker" && !placed.has(item.id),
+			(item) => item.columnId == null && !placed.has(item.id),
 		);
 		return tasks.length > 0 ? tasks : NONE;
 	}, [items, columns]);

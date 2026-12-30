@@ -17,7 +17,7 @@ export function rescheduleChange(
 	mode: DragMode,
 	days: number,
 ): RescheduleChange | null {
-	const endField = item.source === "board" ? "dueDate" : "endDate";
+	const endField = item.columnId != null ? "dueDate" : "endDate";
 	const dates = rescheduleDates(
 		item.startDate ?? null,
 		item[endField] ?? null,
@@ -44,7 +44,7 @@ export function saveSchedule(
 		item.key,
 		(current) => {
 			if (
-				(current.source === "board") !== (item.source === "board") ||
+				(current.columnId != null) !== (item.columnId != null) ||
 				current.projectId !== item.projectId
 			)
 				return null;

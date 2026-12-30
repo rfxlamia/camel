@@ -187,7 +187,7 @@ export function UnifiedBoardList({
 	const visibleItems = followTaskSprints(items)
 		.map((item) => {
 			const placement =
-				item.source === "board" ? placements.get(item.id) : undefined;
+				item.columnId != null ? placements.get(item.id) : undefined;
 			return placement && placement.card.version >= item.version
 				? {
 						...item,
@@ -258,7 +258,7 @@ export function UnifiedBoardList({
 							<UnifiedBoardListRow
 								key={item.id}
 								placement={
-									item.source === "board" ? placements.get(item.id) : undefined
+									item.columnId != null ? placements.get(item.id) : undefined
 								}
 								columns={columns}
 								onColumnChange={onColumnChange}

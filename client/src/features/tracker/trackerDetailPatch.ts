@@ -25,7 +25,7 @@ export function trackerEventKey(
 	},
 	itemKey: string,
 	itemId: number | null,
-	itemSource: WorkItem["source"] | null,
+	columnId: WorkItem["columnId"],
 ): boolean {
 	const payload = event.payload as { key?: string } | undefined;
 	if (payload?.key) return payload.key === itemKey;
@@ -33,11 +33,7 @@ export function trackerEventKey(
 	if (event.type.startsWith("card.") && event.cardId != null) {
 		return event.cardId === itemId;
 	}
-	if (
-		event.trackerItemId != null &&
-		itemId != null &&
-		itemSource === "tracker"
-	) {
+	if (event.trackerItemId != null && itemId != null && columnId == null) {
 		return event.trackerItemId === itemId;
 	}
 	return false;
@@ -51,7 +47,7 @@ export function isParentEvent(
 	return (
 		!!parent &&
 		/^(card|tracker)\.(updated|moved|deleted)$/.test(event.type) &&
-		trackerEventKey(event, parent.key, parent.id, "tracker")
+		trackerEventKey(event, parent.key, parent.id, null)
 	);
 }
 
@@ -76,7 +72,7 @@ export function resolvePropertyPatch(
 
 /** The schedule's last day: a board card ends on its due date (#266). */
 export function scheduleEnd(item: WorkItem): string | null {
-	return (item.source === "board" ? item.dueDate : item.endDate) ?? null;
+	return (item.columnId != null ? item.dueDate : item.endDate) ?? null;
 }
 
 const draftOf = (item: WorkItem): DetailDraft => ({
@@ -152,7 +148,7 @@ export function buildDraftPatch(
 	}
 	if (draft.endDate !== (scheduleEnd(latest) ?? "")) {
 		const end = draft.endDate || null;
-		if (latest.source === "board") patch.dueDate = end;
+		if (latest.columnId != null) patch.dueDate = end;
 		else patch.endDate = end;
 	}
 	return patch;

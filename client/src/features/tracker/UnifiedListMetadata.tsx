@@ -82,9 +82,7 @@ export function UnifiedListMetadata({
 				{...catalogs}
 				anchorRef={anchorRef}
 				idPrefix={`list-properties-${item.key}`}
-				item={
-					item.source === "board" ? { ...item, endDate: item.dueDate } : item
-				}
+				item={item.columnId != null ? { ...item, endDate: item.dueDate } : item}
 				open={open}
 				onOpenChange={setOpen}
 				onDateChange={(dates) => changes.changeDate(item, dates)}

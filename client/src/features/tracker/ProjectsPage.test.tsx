@@ -155,7 +155,7 @@ function inProjectItem(
 		key: "CA-1",
 		title: "Workspace Rename",
 		description: "",
-		source: "tracker",
+		columnId: null,
 		status: statuses[0]!,
 		priority: null,
 		labels: [],
@@ -379,7 +379,7 @@ describe("ProjectsPage", () => {
 				id: 10,
 				key: "CA-10",
 				status: statuses[2]!,
-				source: "board",
+				columnId: 1,
 				projectId: project.id,
 			}),
 			inProjectItem({

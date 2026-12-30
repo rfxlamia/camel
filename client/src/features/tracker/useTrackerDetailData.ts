@@ -226,7 +226,7 @@ export function useTrackerDetailData({
 				refreshItem();
 				return;
 			}
-			if (!trackerEventKey(event, item.key, item.id, item.source)) return;
+			if (!trackerEventKey(event, item.key, item.id, item.columnId)) return;
 
 			if (event.type === "tracker.deleted") {
 				refreshTrackerList();

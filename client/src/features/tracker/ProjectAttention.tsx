@@ -40,7 +40,7 @@ export function ProjectAttention({
 	const taskLink = useTaskLink();
 	const late = items
 		.map((item) =>
-			item.source === "board" && item.dueDate
+			item.columnId != null && item.dueDate
 				? { ...item, endDate: item.dueDate }
 				: item,
 		)

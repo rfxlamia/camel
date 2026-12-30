@@ -140,7 +140,7 @@ function loose(
 	return {
 		id,
 		key: `CAM-${id}`,
-		source: "tracker",
+		columnId: null,
 		title,
 		description: "",
 		projectId: PROJECT,

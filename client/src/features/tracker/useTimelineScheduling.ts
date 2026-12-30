@@ -5,7 +5,7 @@ import type { ItemPatchContext } from "./trackerItemPatch";
 import type { WorkItem } from "./trackerTypes";
 
 function datesFor(item: WorkItem, start: string | null, end: string | null) {
-	return item.source === "board"
+	return item.columnId != null
 		? { startDate: start, dueDate: end }
 		: { startDate: start, endDate: end };
 }
@@ -69,7 +69,7 @@ export function useTimelineScheduling(
 								return null;
 							}
 							const end =
-								before.source === "board" ? before.dueDate : before.endDate;
+								before.columnId != null ? before.dueDate : before.endDate;
 							return datesFor(before, before.startDate ?? null, end ?? null);
 						}),
 					);

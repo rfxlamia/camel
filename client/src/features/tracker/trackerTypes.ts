@@ -23,7 +23,7 @@ export interface TrackerItemAssignee {
 	displayName: string;
 }
 
-export interface TrackerItem {
+export interface WorkItem {
 	id: number;
 	key: string;
 	title: string;
@@ -48,8 +48,23 @@ export interface TrackerItem {
 	updatedAt: string;
 	canonicalKey?: string;
 	redirectFrom?: string;
+	columnId?: number | null;
+	itemType?: "task" | "epic" | "subtask";
+	columnName?: string | null;
+	dueDate?: string | null;
+	startedAt?: string | null;
+	doneAt?: string | null;
+	checklist?: { done: number; total: number };
+	/** Null on a Task; a Subtask follows this Task's project and Epic. */
+	parent?: SubtaskParent | null;
+	/** Only when its project is archived (#564): the item is read only. */
+	projectArchived?: boolean;
+	subtasks?: SubtaskCounts;
+	/** Null while its project does not use time estimates (#410). */
+	estimate?: EstimateFigures | null;
 }
 
+export type TrackerItem = WorkItem;
 /** A Task's live Subtasks; `total` leaves the canceled ones out (#476). */
 export interface SubtaskCounts {
 	done: number;
@@ -65,23 +80,6 @@ export interface SubtaskParent {
 }
 
 export type WorkItemSource = "board" | "tracker";
-
-export interface WorkItem extends TrackerItem {
-	source: WorkItemSource;
-	columnId?: number;
-	columnName?: string | null;
-	dueDate?: string | null;
-	startedAt?: string | null;
-	doneAt?: string | null;
-	checklist?: { done: number; total: number };
-	/** Null on a Task; a Subtask follows this Task's project and Epic. */
-	parent?: SubtaskParent | null;
-	/** Only when its project is archived (#564): the item is read only. */
-	projectArchived?: boolean;
-	subtasks?: SubtaskCounts;
-	/** Null while its project does not use time estimates (#410). */
-	estimate?: EstimateFigures | null;
-}
 
 /** One assignee's time for an item; null is unknown, which is not 0. */
 export interface EstimatePerson {

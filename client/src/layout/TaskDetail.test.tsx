@@ -226,7 +226,7 @@ const item = {
 	key: "CK-42",
 	title: "Workspace Rename",
 	description: "details",
-	source: "tracker" as const,
+	columnId: null,
 	status: backlog,
 	priority: null,
 	labels: [],
@@ -363,7 +363,7 @@ describe("TaskDetail", () => {
 		);
 		mockGetTrackerItem.mockResolvedValue({
 			...item,
-			source: "board",
+			columnId: 1,
 			parent: { id: 2, key: "CA-2", title: "Dark mode" },
 		});
 		render(page);
@@ -375,7 +375,7 @@ describe("TaskDetail", () => {
 		expect(write).not.toHaveBeenCalled();
 		cleanup();
 
-		mockGetTrackerItem.mockResolvedValue({ ...item, source: "board" });
+		mockGetTrackerItem.mockResolvedValue({ ...item, columnId: 1 });
 		render(page);
 		expect(await screen.findByRole("button", { name: /star/i })).toBeTruthy();
 		// A Task with a column has them too (#600).
@@ -456,7 +456,7 @@ describe("TaskDetail", () => {
 				return () => {};
 			},
 		});
-		const board = { ...item, source: "board" as const };
+		const board = { ...item, columnId: 1 };
 		mockGetTrackerItem.mockResolvedValue(board);
 		render(<Detail />);
 		const draft = await screen.findByDisplayValue("details");
@@ -496,7 +496,7 @@ describe("TaskDetail", () => {
 	});
 
 	it("reports a conflict once when only the reload shows the change", async () => {
-		const board = { ...item, source: "board" as const };
+		const board = { ...item, columnId: 1 };
 		mockGetTrackerItem.mockResolvedValue(board);
 		render(<Detail />);
 		fireEvent.change(await screen.findByDisplayValue("details"), {
@@ -1005,7 +1005,7 @@ describe("TaskDetail Epic (#475)", () => {
 		["tracker item", { ...inProject }, mockUpdateTrackerItem, "CK-42"],
 		[
 			"board card",
-			{ ...inProject, source: "board", columnId: 3 },
+			{ ...inProject, columnId: 3 },
 			mockUpdateTrackerItem,
 			"CK-42",
 		],
@@ -1145,7 +1145,7 @@ describe("TaskDetail sprint (#409)", () => {
 
 	it.each([
 		["an unplaced Task", open],
-		["a board card", { ...open, source: "board", columnId: 3 }],
+		["a board card", { ...open, columnId: 3 }],
 	])("sets, changes and clears the sprint of %s", async (_name, start) => {
 		answerMoves(start);
 		await show(start);
@@ -1394,7 +1394,7 @@ describe("TaskDetail board card schedule (#266)", () => {
 	const card = {
 		...item,
 		key: "CA-42",
-		source: "board" as const,
+
 		columnId: 3,
 		columnName: "Todo",
 		startDate: null,
@@ -1563,7 +1563,7 @@ describe("TaskDetail linked tasks (#406)", () => {
 		mockGetTrackerItem.mockResolvedValue({
 			...linked,
 			key: "CA-42",
-			source: "board",
+			columnId: 1,
 		});
 		mockCreateDependency.mockResolvedValue({});
 		render(
@@ -1625,7 +1625,7 @@ describe("TaskDetail linked tasks (#406)", () => {
 
 describe("TaskDetail for a Subtask (#476)", () => {
 	const parent = { id: 7, key: "CK-7", title: "Launch" };
-	const subtask = { ...item, source: "board" as const, projectId: 1, parent };
+	const subtask = { ...item, columnId: 1, projectId: 1, parent };
 	type Emit = (event: Record<string, unknown>) => void;
 	let emitTracker: Emit;
 	let emitCard: Emit;
@@ -1776,7 +1776,7 @@ describe("Estimate (#410)", () => {
 		mockGetTrackerItem.mockResolvedValue({
 			...item,
 			projectId: 1,
-			source: "board",
+			columnId: 1,
 			columnName: "Ready",
 		});
 		window.history.replaceState(null, "", "#estimate");
@@ -1865,7 +1865,7 @@ describe("Estimate (#410)", () => {
 		mockGetTrackerItem.mockResolvedValue({
 			...item,
 			projectId: 1,
-			source: "board",
+			columnId: 1,
 		});
 		mockSavePart.mockResolvedValue(estimate(150));
 		render(

@@ -288,7 +288,7 @@ describe("Subtasks on the Board (#476)", () => {
 			...tasks[1],
 			id: 30,
 			key: "CAM-30",
-			source: "tracker",
+			columnId: null,
 			status: { id: 1, name: "Backlog" },
 		} as unknown as WorkItem;
 		await renderBoard({

@@ -78,7 +78,7 @@ const live = makeWorkItem({
 	key: "CK-42",
 	status: backlogStatus,
 	title: "Write the copy",
-	source: "board",
+
 	columnId: 3,
 	projectId: 1,
 	phaseId: persiapan.id,

@@ -1,7 +1,7 @@
 // Shared edits use the item key. See docs/pocket/adr/2026-12-work-items-single-table.md.
 import { api } from "../api";
 import type { MyWorkItem } from "../shared/myWorkTypes";
-import type { Card, TrackerItem, WorkItem } from "../types";
+import type { Card, WorkItem } from "../types";
 import { type FollowedItem, followUpWrite } from "./workItemFollowUp";
 
 /** A board card's schedule ends on its due date, so the patch can carry one. */
@@ -24,17 +24,14 @@ export interface MyWorkMutationSnapshot {
 }
 
 type MyWorkMutationListener = () => void;
-type MyWorkMutationIdentity = Pick<
-	MyWorkItem,
-	"workspaceId" | "source" | "key"
->;
+type MyWorkMutationIdentity = Pick<MyWorkItem, "workspaceId" | "key">;
 
 const myWorkMutationSnapshots = new Map<string, MyWorkMutationSnapshot>();
 const myWorkMutationListeners = new Set<MyWorkMutationListener>();
 let myWorkMutationSequence = 0;
 
 export function myWorkMutationIdentity(item: MyWorkMutationIdentity): string {
-	return `${item.workspaceId}:${item.source}:${item.key}`;
+	return `${item.workspaceId}:${item.key}`;
 }
 
 function notifyMyWorkMutationListeners(): void {
@@ -114,7 +111,7 @@ export function resetMyWorkMutationsForTests(): void {
 	notifyMyWorkMutationListeners();
 }
 
-/** Keep a Mark done response tied to the source-aware item identity. */
+/** Keep a Mark done response tied to the item identity. */
 export function mergeMyWorkMutationResult(
 	item: MyWorkItem,
 	result: MyWorkItem | null | undefined,
@@ -123,12 +120,10 @@ export function mergeMyWorkMutationResult(
 	return {
 		...item,
 		...result,
-		source: item.source,
 		workspaceId: item.workspaceId,
 		identity: {
 			...item.identity,
 			workspaceId: item.workspaceId,
-			source: item.source,
 			key: item.key,
 		},
 	};
@@ -172,7 +167,6 @@ export async function updateWorkItemStatus(
 	const result: WorkItem = {
 		...item,
 		...updated,
-		source: item.source,
 	};
 	followUpWorkItem(workspaceId, item, result);
 	return result;
@@ -211,7 +205,7 @@ export async function reorderWorkItem(
 	body: ReorderBody,
 ): Promise<WorkItem> {
 	const updated = await api.reorderWorkItem(workspaceId, item.key, body);
-	return { ...item, ...updated, source: item.source };
+	return { ...item, ...updated };
 }
 
 type TaskSprintMove = Parameters<typeof api.moveTaskInSprint>[2];
@@ -223,7 +217,7 @@ export async function moveTaskInSprint(
 	move: TaskSprintMove,
 ): Promise<WorkItem> {
 	const updated = await api.moveTaskInSprint(workspaceId, item.key, move);
-	return { ...item, ...updated, source: item.source };
+	return { ...item, ...updated };
 }
 
 /** Puts a card that was just created into a sprint, after its last Task. */
@@ -250,7 +244,7 @@ export const switchEstimateSource: typeof api.switchEstimateSource = (
 ) => api.switchEstimateSource(...args);
 
 export function isBoardWorkItem(
-	item: TrackerItem | WorkItem,
-): item is WorkItem {
-	return "source" in item && item.source === "board";
+	item: WorkItem,
+): item is WorkItem & { columnId: number } {
+	return item.columnId != null;
 }

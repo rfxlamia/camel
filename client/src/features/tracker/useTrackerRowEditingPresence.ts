@@ -6,7 +6,7 @@ export function useTrackerRowEditingPresence(
 	openPicker: OpenPicker,
 ) {
 	useCardEditingLease(
-		item.source === "board" ? item.id : null,
+		item.columnId != null ? item.id : null,
 		openPicker !== null && openPicker !== "kebab",
 	);
 }

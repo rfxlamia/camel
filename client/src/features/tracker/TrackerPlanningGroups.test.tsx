@@ -99,7 +99,7 @@ beforeEach(() => {
 	];
 	items = [
 		task(1, { sprintId: 61, sprintPosition: 1024 }),
-		task(2, { sprintId: 61, sprintPosition: 2048, source: "board" }),
+		task(2, { sprintId: 61, sprintPosition: 2048, columnId: 1 }),
 		task(3),
 	];
 	apiMock.listTrackerMilestones.mockResolvedValue({ milestones: [] });

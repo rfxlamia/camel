@@ -24,7 +24,7 @@ vi.mock("../api", () => ({
 const boardItem: WorkItem = {
 	id: 7,
 	key: "TE-9",
-	source: "board",
+
 	title: "ppo",
 	description: "",
 	status: {
@@ -57,29 +57,28 @@ describe("workItemMutations", () => {
 	it.each([
 		"board",
 		"tracker",
-	] as const)("routes %s Mark done through the My Work command and preserves its source", async (source) => {
+	] as const)("routes %s Mark done through the My Work command and preserves its column", async (source) => {
 		const item: MyWorkItem = {
 			...boardItem,
-			source,
+			columnId: source === "board" ? 3 : null,
 			key: source === "board" ? "TE-9" : "CA-9",
 			workspace: { id: 12, name: "Atlas", timezone: "UTC" },
 			workspaceId: 12,
 			workspaceName: "Atlas",
 			identity: {
 				workspaceId: 12,
-				source,
 				key: source === "board" ? "TE-9" : "CA-9",
 			},
 			canMarkDone: true,
 			markDoneReason: null,
 		};
-		const completed = { ...item, source, version: 2 };
+		const completed = { ...item, version: 2 };
 		vi.mocked(api.markMyWorkDone).mockResolvedValueOnce(completed as never);
 
 		const updated = await markWorkItemDone(12, item);
 
 		expect(api.markMyWorkDone).toHaveBeenCalledWith(12, item.key, item.version);
-		expect(updated.source).toBe(source);
+		expect(updated.columnId).toBe(item.columnId);
 		expect(updated.version).toBe(2);
 	});
 
@@ -101,7 +100,7 @@ describe("workItemMutations", () => {
 			version: 1,
 		});
 		expect(updated.title).toBe("updated");
-		expect(updated.source).toBe("board");
+		expect(updated.columnId).toBe(3);
 		expect(updated.updatedAt).toBe("2026-09-01T00:00:00.000Z");
 	});
 
@@ -127,16 +126,16 @@ describe("workItemMutations", () => {
 
 		const card = await updateWorkItem(1, boardItem, patch);
 		expect(api.updateWorkItem).toHaveBeenLastCalledWith(1, "TE-9", patch);
-		expect(card).toMatchObject({ epicId: 40, source: "board", columnId: 3 });
+		expect(card).toMatchObject({ epicId: 40, columnId: 3 });
 
-		const unplaced: WorkItem = { ...boardItem, source: "tracker" };
+		const unplaced: WorkItem = { ...boardItem, columnId: null };
 		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...answer,
-			source: "tracker",
+			columnId: null,
 		});
 		const item = await updateWorkItem(1, unplaced, patch);
 		expect(api.updateWorkItem).toHaveBeenLastCalledWith(1, "TE-9", patch);
-		expect(item).toMatchObject({ epicId: 40, source: "tracker" });
+		expect(item).toMatchObject({ epicId: 40, columnId: null });
 	});
 
 	it("forwards a board card's start and due dates by key (#266)", async () => {
@@ -190,7 +189,7 @@ describe("workItemMutations", () => {
 	it("routes board status changes through tracker PATCH", async () => {
 		vi.mocked(api.updateWorkItem).mockResolvedValue({
 			...boardItem,
-			source: "board",
+			columnId: 1,
 			status: { ...boardItem.status, id: 4, name: "Done", slot: "done" },
 			version: 2,
 		});
@@ -203,10 +202,10 @@ describe("workItemMutations", () => {
 		});
 	});
 
-	it("routes reorder through tracker API and preserves source", async () => {
+	it("routes reorder through tracker API and preserves column membership", async () => {
 		const trackerItem: WorkItem = {
 			...boardItem,
-			source: "tracker",
+			columnId: null,
 			key: "CA-5",
 		};
 		vi.mocked(api.reorderWorkItem).mockResolvedValue({
@@ -222,7 +221,7 @@ describe("workItemMutations", () => {
 		expect(api.reorderWorkItem).toHaveBeenCalledWith(1, "CA-5", {
 			afterKey: "CA-3",
 		});
-		expect(updated.source).toBe("tracker");
+		expect(updated.columnId).toBeNull();
 		expect(updated.position).toBe(2048);
 	});
 });

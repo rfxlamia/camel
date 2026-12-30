@@ -69,7 +69,7 @@ it("opens overdue work oldest first over Overview", async () => {
 	render(
 		element([
 			task(1, "2001-10-12"),
-			{ ...task(2, null), source: "board", dueDate: "2001-10-11" },
+			{ ...task(2, null), columnId: 1, dueDate: "2001-10-11" },
 			task(3, todayISODate()),
 		]),
 	);

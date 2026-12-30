@@ -597,7 +597,7 @@ describe("TrackerRow", () => {
 			return makeRowItem({
 				id: 7,
 				key: "TE-9",
-				source: "board",
+
 				columnId: 3,
 				columnName: "In Progress",
 				dueDate: "2026-08-15",
@@ -681,7 +681,7 @@ describe("TrackerRow", () => {
 		});
 
 		it("keeps tracker item date behavior unchanged", () => {
-			renderRow({ item: makeRowItem({ source: "tracker" }) });
+			renderRow({ item: makeRowItem({ columnId: null }) });
 
 			expect(screen.queryByTestId("row-board-badge-CA-1")).toBeNull();
 			expect(

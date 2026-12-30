@@ -267,9 +267,7 @@ export default function TrackerProjectPage() {
 								epic: epicFilter.filter,
 								newTaskEpicId: epicFilter.newTaskEpicId,
 								sprint: sprintFilter.filter,
-								unplaced: epicFilter.items.filter(
-									(i) => i.source === "tracker",
-								),
+								unplaced: epicFilter.items.filter((i) => i.columnId == null),
 							}}
 						/>
 					</div>

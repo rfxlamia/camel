@@ -227,7 +227,7 @@ export default function TrackerDetailRail({
 							layout="rail"
 							startDate={startDate}
 							endDate={endDate}
-							endLabel={item.source === "board" ? "Due date" : undefined}
+							endLabel={item.columnId != null ? "Due date" : undefined}
 							onStartDateChange={onStartDateChange}
 							onEndDateChange={onEndDateChange}
 						/>
@@ -237,7 +237,7 @@ export default function TrackerDetailRail({
 								{itemPercent(item)}%
 							</dd>
 						</dl>
-						{item.source !== "board" && isTaskOverdue(item) && (
+						{item.columnId == null && isTaskOverdue(item) && (
 							<p
 								aria-label="Overdue"
 								className="mt-2 font-medium text-error-900 text-xs"

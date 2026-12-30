@@ -63,7 +63,7 @@ export function createTrackerItemChanges(
 
 	return {
 		changeDate(item, dates) {
-			const board = item.source === "board";
+			const board = item.columnId != null;
 			if (board && !deps.editBoardDates) return;
 			const nextStart = dates.startDate;
 			const nextEnd = dates.endDate;

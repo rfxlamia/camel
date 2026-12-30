@@ -1220,7 +1220,7 @@ describe("TrackerProjectPage timeline view (#237)", () => {
 	it("saves an undated board card by key with endDate and rolls back on failure", async () => {
 		const task = {
 			...projectItem({ id: 1, title: "Survey" }),
-			source: "board",
+			columnId: 1,
 			dueDate: null,
 		};
 		mockListWorkItems.mockResolvedValue([task]);
@@ -1650,14 +1650,14 @@ describe("TrackerProjectPage Board view (#480)", () => {
 	it("puts only this project's tasks without a column in Unplaced", async () => {
 		const item = (id: number, overrides: object) => ({
 			...projectItem({ id, title: `Task ${id}` }),
-			source: "tracker",
+			columnId: null,
 			...overrides,
 		});
 		mockListWorkItems.mockResolvedValue([
 			item(51, {}),
 			item(52, { projectId: 2 }),
 			item(53, { projectId: null }),
-			item(41, { source: "board", columnId: 1 }),
+			item(41, { columnId: 1 }),
 		]);
 		render(<TrackerProjectPage />, ["/projects/1?view=board"]);
 		const group = await screen.findByRole("region", { name: "Unplaced" });
@@ -1925,10 +1925,10 @@ describe("TrackerProjectPage Epic filter and grouping (#475)", () => {
 	};
 	/** Two phases share Checkout; Loose has no Epic. */
 	const tasks = [
-		{ id: 1, title: "Pay form", phaseId: 9, epicId: 40, source: "board" },
-		{ id: 2, title: "Receipt", phaseId: 10, epicId: 40, source: "tracker" },
-		{ id: 3, title: "Night mode", phaseId: 9, epicId: 41, source: "tracker" },
-		{ id: 4, title: "Loose", phaseId: null, epicId: null, source: "tracker" },
+		{ id: 1, title: "Pay form", phaseId: 9, epicId: 40, columnId: 1 },
+		{ id: 2, title: "Receipt", phaseId: 10, epicId: 40, columnId: null },
+		{ id: 3, title: "Night mode", phaseId: 9, epicId: 41, columnId: null },
+		{ id: 4, title: "Loose", phaseId: null, epicId: null, columnId: null },
 	];
 	const ALL = tasks.map((task) => task.title);
 	const shownTasks = () =>
@@ -2158,10 +2158,10 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 		sprintId: 61,
 	};
 	const tasks = [
-		{ id: 1, title: "Pay form", epicId: 40, sprintId: 61, source: "board" },
-		{ id: 2, title: "Receipt", epicId: null, sprintId: 61, source: "tracker" },
-		{ id: 3, title: "Refund", epicId: 40, sprintId: 62, source: "tracker" },
-		{ id: 4, title: "Loose", epicId: null, sprintId: null, source: "tracker" },
+		{ id: 1, title: "Pay form", epicId: 40, sprintId: 61, columnId: 1 },
+		{ id: 2, title: "Receipt", epicId: null, sprintId: 61, columnId: null },
+		{ id: 3, title: "Refund", epicId: 40, sprintId: 62, columnId: null },
+		{ id: 4, title: "Loose", epicId: null, sprintId: null, columnId: null },
 	];
 	const ALL = tasks.map((task) => task.title);
 	const shownTasks = () =>
@@ -2430,7 +2430,7 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 				sprintId,
 				sprintPosition: 1024,
 				phaseId: 9,
-				source: "board",
+				columnId: 1,
 				version,
 			});
 		/** As the server sends it: without a phase, in its Task's sprint. */
@@ -2439,7 +2439,7 @@ describe("TrackerProjectPage sprint filter (#409)", () => {
 			title: "Validate the card",
 			sprintId: 61,
 			phaseId: null,
-			source: "board",
+			columnId: 1,
 			parent: { id: 1, key: "CA-1", title: "Pay form" },
 		});
 		const both = () =>
@@ -2521,10 +2521,10 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 			makeSprint({ id: 62, name: "Sprint 2" }),
 		];
 		tasks = [
-			{ id: 1, title: "Card", source: "board", sprintId: 61 },
-			{ id: 2, title: "Item", source: "tracker", sprintId: 61 },
-			{ id: 3, title: "Loose card", source: "board", sprintId: null },
-			{ id: 4, title: "Loose item", source: "tracker", sprintId: null },
+			{ id: 1, title: "Card", columnId: 1, sprintId: 61 },
+			{ id: 2, title: "Item", columnId: null, sprintId: 61 },
+			{ id: 3, title: "Loose card", columnId: 1, sprintId: null },
+			{ id: 4, title: "Loose item", columnId: null, sprintId: null },
 		].map((task) => ({
 			phaseId: 9,
 			status: inProgress,
@@ -2680,7 +2680,7 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 		tasks.push({
 			id: 5,
 			title: "New",
-			source: "board",
+			columnId: 1,
 			phaseId: 9,
 			status: inProgress,
 			sprintId: 62,

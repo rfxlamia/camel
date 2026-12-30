@@ -190,7 +190,7 @@ describe("unplacedTimelineTask (#490)", () => {
 	const item = {
 		id: 9,
 		key: "CAM-9",
-		source: "tracker",
+		columnId: null,
 		title: "Old idea",
 		assignees: [],
 	} as unknown as WorkItem;

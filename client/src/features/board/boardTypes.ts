@@ -1,10 +1,6 @@
 import type { AttachmentActivityPayload } from "../activity";
 import type { User } from "../auth";
-import type {
-	SubtaskCounts,
-	SubtaskParent,
-	TrackerVocabulary,
-} from "../tracker";
+import type { TrackerVocabulary, WorkItem } from "../tracker";
 
 export interface CardAssignee {
 	id: number;
@@ -21,44 +17,25 @@ export interface CardAttachment {
 	createdAt: string;
 }
 
-export interface Card {
-	id: number;
+export interface Card
+	extends Omit<WorkItem, "key" | "status" | "priority" | "labels"> {
 	key?: string | null;
 	columnId: number;
-	title: string;
-	description: string;
 	position: number;
-	version: number;
-	createdAt: string;
-	updatedAt: string;
 	startedAt: string | null;
 	doneAt: string | null;
-	// Calendar date "YYYY-MM-DD" (no time-of-day) or null when unset.
 	dueDate: string | null;
-	// Calendar date "YYYY-MM-DD"; the card's timeline bar runs from here to dueDate.
-	startDate?: string | null;
 	status?: TrackerVocabulary | null;
 	priority?: TrackerVocabulary | null;
 	labels?: TrackerVocabulary[];
-	projectId?: number | null;
 	projectName?: string | null;
-	phaseId?: number | null;
 	phaseName?: string | null;
-	epicId?: number | null;
-	sprintId?: number | null;
-	sprintPosition?: number | null;
-	assignees: CardAssignee[];
 	attachments?: CardAttachment[];
 	commentCount?: number;
 	/** The board's preview of the newest comments, oldest first (#271). */
 	recentComments?: CardCommentPreview[];
 	checklist?: { done: number; total: number };
 	workspaceId?: number;
-	/** Null on a Task (#476). */
-	parent?: SubtaskParent | null;
-	/** Only when its project is archived (#564): it is on no Board. */
-	projectArchived?: boolean;
-	subtasks?: SubtaskCounts;
 }
 
 /** A comment as the board shows it on a card (see the server's previews). */

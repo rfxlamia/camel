@@ -152,8 +152,7 @@ export async function applyItemPatch(
 	if (!built) return;
 
 	const { request, optimistic, rollback } = built;
-	const deadline =
-		current.source === "board" ? request.dueDate : request.endDate;
+	const deadline = current.columnId != null ? request.dueDate : request.endDate;
 	const pending =
 		deadline === undefined
 			? optimistic
