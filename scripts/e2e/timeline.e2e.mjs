@@ -97,10 +97,9 @@ async function pickWorkspace() {
 	return workspaces[0].id;
 }
 
-// The card's save goes to its board PATCH, not the tracker one.
 const isCardSave = (res) =>
 	res.request().method() === "PATCH" &&
-	new URL(res.url()).pathname.endsWith(`/cards/${cardId}`);
+	new URL(res.url()).pathname.endsWith(`/work-items/${cardKey}`);
 
 // The bar's name reads "KEY Title: Dec 8 to Dec 10, N% done".
 const barName = (start, due) =>
@@ -394,7 +393,7 @@ async function dragDays(card, point, dayCount) {
 	const saved = page.waitForResponse(
 		(res) =>
 			res.request().method() === "PATCH" &&
-			new URL(res.url()).pathname.endsWith(`/cards/${card.id}`),
+			new URL(res.url()).pathname.endsWith(`/work-items/${card.key}`),
 	);
 	await page.mouse.move(point.x, point.y);
 	await page.mouse.down();
@@ -630,7 +629,7 @@ test("linking A to B to C refuses C to A and shows a date conflict", async () =>
 	);
 	page.off("request", record);
 	assert.deepEqual(writes, [
-		`PATCH /api/workspaces/${workspaceId}/cards/${a.id}`,
+		`PATCH /api/workspaces/${workspaceId}/work-items/${a.key}`,
 	]);
 
 	// Moving it back ends the conflict.
