@@ -515,6 +515,18 @@ describe.runIf(process.env.RUN_INTEGRATION)("epic dates", () => {
 		expect(again).toBe(hash);
 	});
 
+	it("lets only an Epic have an order", async () => {
+		const made = await request(app)
+			.post(at("/work-items"))
+			.send({ title: "A task", projectId: project });
+		await expect(
+			q("UPDATE cards SET epic_position = 1 WHERE id = $1", [made.body.id]),
+		).rejects.toMatchObject({
+			code: "23514",
+			constraint: "cards_epic_position_shape",
+		});
+	});
+
 	it("keeps the order through conversion in both directions", async () => {
 		await named("A", "B");
 		const made = await request(app)

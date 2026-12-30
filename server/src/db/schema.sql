@@ -1351,6 +1351,15 @@ BEGIN
       AND (completed_on IS NOT NULL OR completion_reason IS NULL)
     );
   END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'cards'::regclass AND conname = 'cards_epic_position_shape'
+  ) THEN
+    -- A conversion clears it when an Epic becomes another type.
+    ALTER TABLE cards ADD CONSTRAINT cards_epic_position_shape CHECK (
+      item_type = 'epic' OR epic_position IS NULL
+    );
+  END IF;
   -- Tasks may carry inverted dates and convert to Epics, so the API alone
   -- keeps an Epic's start before its target.
   ALTER TABLE cards DROP CONSTRAINT IF EXISTS cards_epic_date_order;
