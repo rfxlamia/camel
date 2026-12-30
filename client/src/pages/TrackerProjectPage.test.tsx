@@ -3843,8 +3843,11 @@ describe("TrackerProjectPage project settings", () => {
 			);
 			expect(mockRemoveManager).toHaveBeenCalledWith(7, 1, 13);
 			expect(options(dialog)).toContain("Budi (@budi.k)");
-			expect(document.activeElement).toBe(
-				dialog.getByRole("button", { name: "Close" }),
+			// The dialog moves the focus in an effect, after the status shows.
+			await waitFor(() =>
+				expect(document.activeElement).toBe(
+					dialog.getByRole("button", { name: "Close" }),
+				),
 			);
 		});
 
