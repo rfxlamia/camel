@@ -10,7 +10,7 @@
 |AC|Statement|Status|Evidence|
 |---|---|---|---|
 |1|One serializer for Board, work items and My Work with same id/key/type, vocabulary, refs, labels, assignees, dates and column fields. Preserve enrichments and position semantics.|FAILING|—|
-|2|endDate=dueDate, completedAt=doneAt, stored updatedAt and nullable column fields for both.|FAILING|—|
+|2|endDate=dueDate, completedAt=doneAt, stored updatedAt and nullable column fields for both.|PASS|cc259e10|
 |3|Derive deprecated source from columnId until increment 5 only. Preserve legacy omission, redirects and mutation behavior.|FAILING|—|
 |4|Verify parity across routes and regressions.|FAILING|—|
 
@@ -19,7 +19,7 @@
 |Chunk|Scope|Completes|Advances|Status|Commit|
 |---|---|---|---|---|---|
 |C1|Work-item payload|—|1,2,3|DONE|179852e2|
-|C2|Board native|2|1|TODO|—|
+|C2|Board native|2|1|DONE|cc259e10|
 |C3|My Work and legacy|1,3|—|TODO|—|
 |C4|Cross-route verification|4|—|TODO|—|
 
@@ -39,6 +39,29 @@ lib/work-items.merged.integration.test
       Tests  5 passed (5)
 modules/tracker/tracker-items.serialize.test
       Tests  3 passed (3)
+> camel-kanban@0.1.0 check:inline-400
+> node scripts/check-inline-400.mjs
+
+```
+
+C2 IN_PROGRESS, agent 3 round 1 APPROVED. Keep nullable status, LEFT JOIN and Date/string parity.
+- Move common payload builder to work-item-serializers.ts using normalized row shape shared by card-response and work items, move vocabulary/time helpers with it to avoid cycles. Keep native extras and nullable Board key.
+- Add column name, stored updated_at and item_type to selectFullCard and Board list, preserve query scopes and hydration.
+- Update exact response tests, verify Board and work-item suites, typecheck and make check.
+
+C2 cc259e10 RUN_INTEGRATION=1 make test-focused WORKSPACE=server FILE=src/<below>.ts and make check (exit 0)
+
+```
+lib/card-response.test
+      Tests  7 passed (7)
+lib/card-response.integration.test
+      Tests  1 passed (1)
+lib/work-item-serializers.checklist.test
+      Tests  3 passed (3)
+lib/work-items.merged.integration.test
+      Tests  5 passed (5)
+modules/board/board.test
+      Tests  11 passed (11)
 > camel-kanban@0.1.0 check:inline-400
 > node scripts/check-inline-400.mjs
 
