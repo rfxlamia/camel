@@ -17,6 +17,8 @@ The whole migration rolls back when a live Task already has an Epic of its own, 
 
 It also stops when a completed Phase has a canceled Task with open Subtasks, because an Epic cannot be Done in that state. Finish or cancel those Subtasks first.
 
+Work of an archived project is read-only, so bring the project back before you fix its Tasks, and archive it again after the run.
+
 A Task in Trash, or in a deleted Phase, does not stop it, because it often cannot be edited. It keeps what it has. The `phase-epics:` notice counts the Tasks that were left as they were.
 
 ## Limits until increment 3
@@ -25,6 +27,11 @@ A Task in Trash, or in a deleted Phase, does not stop it, because it often canno
 - A Task moved from a migrated Phase to a new one keeps the Epic of the first.
 - A new Phase that holds a Task with an Epic somebody chose stops the next run.
 - The mapped card may since have been converted, moved to another project or deleted. Code that reads the mapping must not assume an Epic of the Phase's project.
+
+## Trash
+
+- The Epic of a Phase deleted more than 30 days ago is due for the purge at once. With `TRASH_PURGE=on` the next purge removes its title and the copied subtitle. The Phase keeps its own until #637.
+- When an open Subtask in Trash belongs to a canceled Task of a Done Epic, reopen that Epic before restoring the Subtask.
 
 ## Before the deploy
 
