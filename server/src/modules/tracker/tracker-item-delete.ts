@@ -92,9 +92,9 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 
 	const prefix = (await workspacePrefix(db, workspaceId))!;
 	await publishEvent(workspaceId, {
-		type: "tracker.deleted",
+		type: "card.deleted",
 		actor,
-		trackerItemId: existing.id,
+		cardId: existing.id,
 		// Lists do not hold a Subtask, but its Task's row counts it.
 		payload: {
 			key: formatKey(prefix, parsed.keyNumber),

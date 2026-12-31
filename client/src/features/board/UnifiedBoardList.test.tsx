@@ -74,7 +74,7 @@ it("refreshes from both event families and drops older responses", async () => {
 		];
 		act(() => {
 			emitCard[0]({ type: "card.created" });
-			emitTracker[0]({ type: "tracker.created" });
+			emitTracker[0]({ type: "tracker.project.created" });
 		});
 		await act(async () => older.resolve([row(1, "Intermediate")]));
 		await act(async () => newer.resolve([row(2, "Current"), row(3, "Other")]));
@@ -573,19 +573,18 @@ it("patches edits and removes deleted rows through both event streams", async ()
 		type Dispatch = (event: {
 			type: string;
 			payload?: unknown;
-			trackerItemId?: number;
+			cardId?: number;
 		}) => void;
 		const [emitCard] = cards.mock.calls[0] as unknown as [Dispatch];
-		const [emitTracker] = tracker.mock.calls[0] as unknown as [Dispatch];
 		act(() => {
 			emitCard({ type: "card.updated", payload: { key: card.key } });
-			emitTracker({ type: "tracker.updated", trackerItemId: task.id });
+			emitCard({ type: "card.updated", cardId: task.id });
 		});
 		await screen.findByText("Board after");
 		await screen.findByText("Tracker after");
 		act(() => {
 			emitCard({ type: "card.deleted", payload: { key: card.key } });
-			emitTracker({ type: "tracker.deleted", trackerItemId: task.id });
+			emitCard({ type: "card.deleted", cardId: task.id });
 		});
 		expect(screen.queryByText("Board after")).toBeNull();
 		expect(screen.queryByText("Tracker after")).toBeNull();

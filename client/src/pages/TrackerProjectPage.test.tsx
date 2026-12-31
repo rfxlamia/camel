@@ -549,9 +549,9 @@ describe("TrackerProjectPage", () => {
 			"tracker.phase.created",
 			"tracker.phase.updated",
 			"tracker.phase.deleted",
-			"tracker.created",
-			"tracker.updated",
-			"tracker.deleted",
+			"card.created",
+			"card.updated",
+			"card.deleted",
 		];
 		for (const type of eventTypes) {
 			mockListWorkItems.mockClear();
@@ -560,7 +560,7 @@ describe("TrackerProjectPage", () => {
 		}
 	});
 
-	it("refreshes the phase and project percentages after a tracker.updated event", async () => {
+	it("refreshes the phase and project percentages after a card.updated event", async () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
@@ -579,11 +579,11 @@ describe("TrackerProjectPage", () => {
 			projectItem({ id: 1, key: "CA-1", phaseId: 9, status: done }),
 			projectItem({ id: 2, key: "CA-2", phaseId: 9, status: done }),
 		]);
-		sseHandler?.({ type: "tracker.updated" });
+		sseHandler?.({ type: "card.updated" });
 		await waitFor(() => expect(headerContent().getByText("100%")).toBeTruthy());
 	});
 
-	it("shows a new row from a tracker.created event without a manual refresh", async () => {
+	it("shows a new row from a card.created event without a manual refresh", async () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
@@ -603,13 +603,13 @@ describe("TrackerProjectPage", () => {
 			projectItem({ id: 2, key: "CA-2", phaseId: 9, status: inProgress }),
 			projectItem({ id: 3, key: "CA-3", phaseId: 9, title: "New task" }),
 		]);
-		sseHandler?.({ type: "tracker.created" });
+		sseHandler?.({ type: "card.created" });
 		await waitFor(() =>
 			expect(screen.getByTestId("tracker-row-CA-3")).toBeTruthy(),
 		);
 	});
 
-	it("removes the row and updates the percentages on a tracker.deleted event", async () => {
+	it("removes the row and updates the percentages on a card.deleted event", async () => {
 		let sseHandler: ((e: { type: string }) => void) | undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
@@ -627,7 +627,7 @@ describe("TrackerProjectPage", () => {
 		mockListWorkItems.mockResolvedValueOnce([
 			projectItem({ id: 1, key: "CA-1", phaseId: 9, status: done }),
 		]);
-		sseHandler?.({ type: "tracker.deleted" });
+		sseHandler?.({ type: "card.deleted" });
 		await waitFor(() =>
 			expect(screen.queryByTestId("tracker-row-CA-2")).toBeNull(),
 		);
@@ -1813,7 +1813,7 @@ describe("TrackerProjectPage Planning view (#475)", () => {
 		const epic = await details();
 		expect(epic.getByText("1 of 2 tasks")).toBeTruthy();
 		tasks[1] = { ...tasks[1], status: done, version: 2 };
-		act(() => emit({ type: "tracker.updated" }));
+		act(() => emit({ type: "card.updated" }));
 		await epic.findByText("2 of 2 tasks");
 		expect((epic.getByLabelText("State") as HTMLSelectElement).value).toBe(
 			"in_progress",
@@ -2500,7 +2500,6 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 	type Event = {
 		type: string;
 		cardId?: number;
-		trackerItemId?: number;
 		payload?: { key?: string; rebalanced?: boolean };
 	};
 	type Sent = [registry: "card" | "tracker", event: Event];
@@ -2666,10 +2665,10 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 		{ type, cardId: id, payload: { key: `CA-${id}` } },
 	];
 	const item = (type: string, id: number, key?: boolean): Sent => [
-		"tracker",
+		"card",
 		{
 			type,
-			trackerItemId: id,
+			cardId: id,
 			...(key && { payload: { key: `CA-${id}` } }),
 		},
 	];
@@ -2705,10 +2704,10 @@ describe("TrackerProjectPage live Planning (#409, S10.1)", () => {
 		{
 			kind: "unplaced Task",
 			ids: { planned: 2, free: 4 },
-			plan: (id: number) => item("tracker.updated", id, true),
-			field: (id: number) => item("tracker.updated", id),
-			status: (id: number) => item("tracker.updated", id),
-			gone: (id: number) => item("tracker.deleted", id),
+			plan: (id: number) => item("card.updated", id, true),
+			field: (id: number) => item("card.updated", id),
+			status: (id: number) => item("card.updated", id),
+			gone: (id: number) => item("card.deleted", id),
 		},
 	])("follows what others do with a $kind", async ({
 		ids: { planned, free },

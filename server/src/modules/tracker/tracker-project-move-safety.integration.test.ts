@@ -192,7 +192,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 				await send();
 				return mockPublishEvent.mock.calls.map(([, event]) => event.type);
 			};
-			const own = kind === "board" ? "card.updated" : "tracker.updated";
+			const own = "card.updated";
 			expect(await types(() => move(task))).toEqual([
 				own,
 				"tracker.project.updated",

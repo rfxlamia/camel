@@ -412,7 +412,7 @@ describe("Tasks in sprints on Planning", () => {
 			{ ...items[1], sprintId: null, version: 2 },
 			items[2],
 		];
-		await live("tracker", "tracker.updated", { key: "CA-1" });
+		await live("card", "card.updated", { key: "CA-1" });
 		await waitFor(() => expect(tasksIn("Sprint 2")).toEqual(["CA-1"]));
 		await live("card", "card.updated", { key: "CA-2" });
 		await waitFor(() => expect(tasksIn("Sprint 1")).toEqual([]));
@@ -905,7 +905,7 @@ describe("time estimates on Planning (#410)", () => {
 	it("follows a part, which raises no version", async () => {
 		await open();
 		items[0] = { ...items[0], estimate: { minutes: 120, missing: 0 } };
-		await live("tracker", "tracker.updated", { key: "CA-1" });
+		await live("card", "card.updated", { key: "CA-1" });
 		await waitFor(() => expect(row("CA-1")).toContain("2h"));
 		expect(text("Sprint 1")).toContain("2h");
 	});
@@ -914,7 +914,7 @@ describe("time estimates on Planning (#410)", () => {
 		["a Subtask's part", "card", "card.updated", { key: "CA-9" }],
 		["a new Subtask", "card", "card.created", { key: "CA-9", parentId: 1 }],
 		["a deleted Board Subtask", "card", "card.deleted", { key: "CA-9" }],
-		["a deleted Subtask", "tracker", "tracker.deleted", { key: "CA-9" }],
+		["a deleted Subtask", "card", "card.deleted", { key: "CA-9" }],
 		["someone who left", "tracker", "membership.removed", undefined],
 	] as const)("follows %s", async (_name, kind, type, payload) => {
 		await open();

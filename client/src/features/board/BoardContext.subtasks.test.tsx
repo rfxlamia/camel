@@ -129,11 +129,11 @@ it("follows a card edited on its own page, which sends a tracker event", async (
 	await renderProbe();
 	vi.useFakeTimers();
 	try {
-		for (const type of ["tracker.updated", "tracker.deleted"]) {
+		for (const type of ["card.updated", "card.deleted"]) {
 			apiMock.getBoard.mockClear();
 			await act(async () => {
 				MockEventSource.instances.at(-1)?.onmessage?.({
-					data: JSON.stringify({ type, trackerItemId: 5 }),
+					data: JSON.stringify({ type, cardId: 5 }),
 				});
 				await vi.advanceTimersByTimeAsync(200);
 			});

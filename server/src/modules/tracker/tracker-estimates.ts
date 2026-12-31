@@ -72,17 +72,14 @@ async function sendWritten(
 	if (changed) {
 		const { workspaceId } = req.workspace!;
 		const prefix = (await workspacePrefix(db, workspaceId))!;
-		const publish = (id: number, onBoard: boolean, keyNumber: number) =>
-			publishItemUpdate(
-				workspaceId,
-				req.user!,
-				{ id, onBoard },
-				{ key: formatKey(prefix, keyNumber) },
-			);
-		await publish(item.id, item.column_id !== null, item.keyNumber);
+		const publish = (id: number, keyNumber: number) =>
+			publishItemUpdate(workspaceId, req.user!, id, {
+				key: formatKey(prefix, keyNumber),
+			});
+		await publish(item.id, item.keyNumber);
 		// Its Task may add it up.
 		const { parent } = item;
-		if (parent) await publish(parent.id, parent.onBoard, parent.keyNumber);
+		if (parent) await publish(parent.id, parent.keyNumber);
 	}
 	return res.json(estimate);
 }

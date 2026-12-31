@@ -181,9 +181,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 		expect(mockPublishEvent.mock.lastCall).toEqual([
 			h.fx.workspaceId,
 			{
-				...(task.columnId == null
-					? { type: "tracker.updated", trackerItemId: task.id }
-					: { type: "card.updated", cardId: task.id }),
+				type: "card.updated",
+				cardId: task.id,
 				actor: expect.objectContaining({ id: PLAIN.id }),
 				payload: { key: task.key },
 			},

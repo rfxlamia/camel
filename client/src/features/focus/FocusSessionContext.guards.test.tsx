@@ -29,7 +29,7 @@ const {
 		}) => void
 	>(),
 	trackerEventHandlers: new Set<
-		(event: { type: string; payload?: unknown; trackerItemId?: number }) => void
+		(event: { type: string; payload?: unknown; cardId?: number }) => void
 	>(),
 	membershipEventHandlers: new Set<
 		(event: {
@@ -124,16 +124,6 @@ function emitCardEvent(event: {
 	}
 }
 
-function emitTrackerEvent(event: {
-	type: string;
-	payload?: unknown;
-	trackerItemId?: number;
-}) {
-	for (const handler of trackerEventHandlers) {
-		handler(event);
-	}
-}
-
 function emitMembershipEvent(event: {
 	type: "membership.removed";
 	userId: number;
@@ -199,7 +189,7 @@ vi.mock("../board", async (importOriginal) => {
 					handler: (event: {
 						type: string;
 						payload?: unknown;
-						trackerItemId?: number;
+						cardId?: number;
 					}) => void,
 				) => {
 					trackerEventHandlers.add(handler);
@@ -307,10 +297,7 @@ describe("FocusSessionProvider live auto-finish guards", () => {
 		const { result } = await loadSession(session);
 
 		await act(async () => {
-			emitTrackerEvent({
-				type: "tracker.deleted",
-				trackerItemId: 77,
-			});
+			emitCardEvent({ actor: testActor, type: "card.deleted", cardId: 77 });
 		});
 
 		await waitFor(() => expect(mockFocusPatch).toHaveBeenCalled());
@@ -326,49 +313,12 @@ describe("FocusSessionProvider live auto-finish guards", () => {
 		);
 	});
 
-	it("colliding tracker deleted ignores board session", async () => {
-		const session = makeBoardSession();
-		const { result } = await loadSession(session);
-
-		await act(async () => {
-			emitTrackerEvent({
-				type: "tracker.deleted",
-				trackerItemId: 481,
-			});
-		});
-
-		expect(mockFocusPatch).not.toHaveBeenCalled();
-		expect(result.current.session).toEqual(session);
-		expect(mockShowToast).not.toHaveBeenCalled();
-	});
-
-	it("different trackerItemId leaves tracker session unchanged", async () => {
+	it("different cardId leaves tracker session unchanged", async () => {
 		const session = makeTrackerSession();
 		const { result } = await loadSession(session);
 
 		await act(async () => {
-			emitTrackerEvent({
-				type: "tracker.deleted",
-				trackerItemId: 99,
-			});
-		});
-
-		expect(mockFocusPatch).not.toHaveBeenCalled();
-		expect(result.current.session).toEqual(session);
-		expect(mockShowToast).not.toHaveBeenCalled();
-	});
-
-	it("colliding card deleted ignores tracker session", async () => {
-		const session = makeTrackerSession({ taskId: 481 });
-		const { result } = await loadSession(session);
-
-		await act(async () => {
-			emitCardEvent({
-				type: "card.deleted",
-				actor: testActor,
-				cardId: 481,
-				payload: {},
-			});
+			emitCardEvent({ actor: testActor, type: "card.deleted", cardId: 99 });
 		});
 
 		expect(mockFocusPatch).not.toHaveBeenCalled();
@@ -399,9 +349,10 @@ describe("FocusSessionProvider live auto-finish guards", () => {
 		const { result } = await loadSession(session);
 
 		await act(async () => {
-			emitTrackerEvent({
-				type: "tracker.updated",
-				trackerItemId: 77,
+			emitCardEvent({
+				actor: testActor,
+				type: "card.updated",
+				cardId: 77,
 				payload: { title: "Renamed" },
 			});
 		});
@@ -534,10 +485,7 @@ describe("FocusSessionProvider live auto-finish guards", () => {
 		await waitFor(() => expect(result.current.loading).toBe(false));
 
 		await act(async () => {
-			emitTrackerEvent({
-				type: "tracker.deleted",
-				trackerItemId: 77,
-			});
+			emitCardEvent({ actor: testActor, type: "card.deleted", cardId: 77 });
 		});
 
 		expect(mockFocusPatch).not.toHaveBeenCalled();

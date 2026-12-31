@@ -81,9 +81,9 @@ export function createMarkDoneHandler(methods: MyWorkServiceMethods) {
 
 			if (result.source === "tracker") {
 				await publishEvent(workspaceId, {
-					type: "tracker.updated",
+					type: "card.updated",
 					actor: req.user!,
-					trackerItemId: result.itemId,
+					cardId: result.itemId,
 				});
 			} else {
 				await publishEvent(workspaceId, {

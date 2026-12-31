@@ -20,21 +20,16 @@ export function trackerEventKey(
 	event: {
 		type: string;
 		payload?: unknown;
-		trackerItemId?: number;
 		cardId?: number;
 	},
 	itemKey: string,
 	itemId: number | null,
-	columnId: WorkItem["columnId"],
 ): boolean {
 	const payload = event.payload as { key?: string } | undefined;
 	if (payload?.key) return payload.key === itemKey;
 	// A column remap and a project deletion name their cards by id only.
 	if (event.type.startsWith("card.") && event.cardId != null) {
 		return event.cardId === itemId;
-	}
-	if (event.trackerItemId != null && itemId != null && columnId == null) {
-		return event.trackerItemId === itemId;
 	}
 	return false;
 }
@@ -46,8 +41,8 @@ export function isParentEvent(
 ): boolean {
 	return (
 		!!parent &&
-		/^(card|tracker)\.(updated|moved|deleted)$/.test(event.type) &&
-		trackerEventKey(event, parent.key, parent.id, null)
+		/^card\.(updated|moved|deleted)$/.test(event.type) &&
+		trackerEventKey(event, parent.key, parent.id)
 	);
 }
 

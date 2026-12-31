@@ -67,18 +67,13 @@ export async function moveTaskInSprintHandler(req: Request, res: Response) {
 			return res.status(409).json(TASKS_BUSY);
 	}
 
-	const { cardId, onBoard, changed, rebalanced } = result;
+	const { cardId, changed, rebalanced } = result;
 	if (changed) {
-		await publishItemUpdate(
-			workspaceId,
-			actor,
-			{ id: cardId, onBoard },
-			{
-				key: formatKey(prefix, keyNumber),
-				// Respacing moved other Tasks too, so live lists must reload.
-				...(rebalanced && { rebalanced: true }),
-			},
-		);
+		await publishItemUpdate(workspaceId, actor, cardId, {
+			key: formatKey(prefix, keyNumber),
+			// Respacing moved other Tasks too, so live lists must reload.
+			...(rebalanced && { rebalanced: true }),
+		});
 	}
 	const item = await loadMutationResponse(db, {
 		workspaceId,

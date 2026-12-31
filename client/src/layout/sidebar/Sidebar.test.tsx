@@ -472,9 +472,9 @@ describe("sidebar project rows", () => {
 		render(sidebarElement());
 		expect(await screen.findByText("1 open")).toBeTruthy();
 
-		act(() => emitEvent("tracker", "tracker.updated"));
+		act(() => emitEvent("card", "card.updated"));
 		await waitFor(() => expect(items).toHaveBeenCalledTimes(2));
-		act(() => emitEvent("tracker", "tracker.updated"));
+		act(() => emitEvent("card", "card.updated"));
 		await waitFor(() =>
 			expect(
 				screen.getByRole("progressbar").getAttribute("aria-valuenow"),
@@ -525,7 +525,7 @@ describe("sidebar project rows", () => {
 			expect(items).toHaveBeenCalledTimes(1);
 
 			for (let i = 0; i < 15; i++) {
-				act(() => emitEvent("tracker", "tracker.updated"));
+				act(() => emitEvent("card", "card.updated"));
 				await act(async () => {
 					await vi.advanceTimersByTimeAsync(100);
 				});

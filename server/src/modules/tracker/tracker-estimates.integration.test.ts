@@ -380,8 +380,8 @@ describe.runIf(process.env.RUN_INTEGRATION)("time estimates", () => {
 		const sent = () =>
 			mockPublishEvent.mock.calls.map(([workspace, event]) => {
 				expect(workspace).toBe(h.fx.workspaceId);
-				const { type, cardId, trackerItemId, payload } = event;
-				return [type, cardId ?? trackerItemId, payload];
+				const { type, cardId, payload } = event;
+				return [type, cardId, payload];
 			});
 
 		it("tells about the item, and about the Task of a Subtask", async () => {
@@ -396,9 +396,9 @@ describe.runIf(process.env.RUN_INTEGRATION)("time estimates", () => {
 			await h.part(loose, budi, 60);
 			await h.part(child, budi, 60);
 			expect(sent()).toEqual([
-				["tracker.updated", loose.id, { key: loose.key }],
+				["card.updated", loose.id, { key: loose.key }],
 				["card.updated", child.id, { key: child.key }],
-				["tracker.updated", loose.id, { key: loose.key }],
+				["card.updated", loose.id, { key: loose.key }],
 			]);
 		});
 	});

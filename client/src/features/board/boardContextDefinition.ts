@@ -20,7 +20,6 @@ export type SaveCardResult = "saved" | "conflict" | "error";
 export type TrackerEventHandler = (event: {
 	type: string;
 	payload?: unknown;
-	trackerItemId?: number;
 }) => void;
 
 export type FocusEventHandler = (event: {

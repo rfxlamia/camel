@@ -29,9 +29,9 @@ export async function announceChanged(
 					}
 				: {
 						// A restored List item comes back to the List.
-						type: joined ? "tracker.created" : "tracker.updated",
+						type: joined ? "card.created" : "card.updated",
 						actor,
-						trackerItemId: id,
+						cardId: id,
 						payload: under,
 					},
 		);
@@ -65,9 +65,9 @@ export async function announceRemoved(
 					cardId: id,
 				})
 			: publishEvent(workspaceId, {
-					type: "tracker.deleted",
+					type: "card.deleted",
 					actor,
-					trackerItemId: id,
+					cardId: id,
 					payload: { key, parentId },
 				}));
 	}

@@ -184,15 +184,11 @@ export function useBoardEventStream({
 					const event = data as {
 						type: string;
 						payload?: unknown;
-						trackerItemId?: number;
 					};
 					trackerEventRegistry.current.dispatch((handler) => {
 						handler(event);
 					});
-					// A Board card edited on its own page sends only these (#476).
 					if (
-						data.type !== "tracker.updated" &&
-						data.type !== "tracker.deleted" &&
 						// Ending or deleting a sprint moves its cards (#409).
 						data.type !== "tracker.project.updated" &&
 						// Its cards leave the Board, or come back (#564).

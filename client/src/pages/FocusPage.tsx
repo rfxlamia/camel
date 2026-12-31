@@ -30,7 +30,7 @@ export default function FocusPage() {
 	const navigate = useNavigate();
 	const { activeWorkspaceId, focusSessionHydrated, focusModeEnabled } =
 		useWorkspace();
-	const { subscribeCardEvents, subscribeTrackerEvents } = useBoard();
+	const { subscribeCardEvents } = useBoard();
 	const { session, loading, actionError, start, pause, resume, finish } =
 		useFocusSession();
 
@@ -118,7 +118,7 @@ export default function FocusPage() {
 	}, [session, activeWorkspaceId, loadTask]);
 
 	useEffect(() => {
-		if (!session || session.columnId == null || activeWorkspaceId === null) {
+		if (!session || activeWorkspaceId === null) {
 			return;
 		}
 		const taskId = session.taskId;
@@ -128,22 +128,6 @@ export default function FocusPage() {
 			}
 		});
 	}, [session, activeWorkspaceId, subscribeCardEvents, loadTask]);
-
-	useEffect(() => {
-		if (!session || session.columnId != null || activeWorkspaceId === null) {
-			return;
-		}
-		const taskId = session.taskId;
-		return subscribeTrackerEvents((event) => {
-			if (
-				event.type === "tracker.updated" &&
-				event.trackerItemId !== undefined &&
-				event.trackerItemId === taskId
-			) {
-				void loadTask(session);
-			}
-		});
-	}, [session, activeWorkspaceId, subscribeTrackerEvents, loadTask]);
 
 	const runAction = useCallback(async (action: () => Promise<void>) => {
 		setPending(true);

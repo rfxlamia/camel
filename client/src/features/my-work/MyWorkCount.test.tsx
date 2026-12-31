@@ -127,7 +127,7 @@ describe("shared My Work count", () => {
 		).toHaveLength(2);
 		mocks.get.mockResolvedValue({ count: 62 });
 		act(() => {
-			for (const handler of mocks.tracker) handler({ type: "tracker.deleted" });
+			for (const handler of mocks.card) handler({ type: "card.deleted" });
 		});
 		await advance(150);
 		expect(

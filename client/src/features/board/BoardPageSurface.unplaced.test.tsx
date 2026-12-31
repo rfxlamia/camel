@@ -41,7 +41,7 @@ const live = vi.hoisted(() => {
 	type Event = {
 		type: string;
 		payload?: { key: string };
-		trackerItemId?: number;
+		cardId?: number;
 	};
 	const registry = () => {
 		const handlers = new Set<(event: never) => void>();
@@ -287,7 +287,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		vi.mocked(api.getWorkItem).mockResolvedValueOnce(
 			loose(32, "Older idea, renamed", { version: 2 }),
 		);
-		await send({ type: "tracker.updated", trackerItemId: 32 });
+		await send({ type: "card.updated", cardId: 32 });
 		expect(within(group()!).getByText("Older idea, renamed")).toBeTruthy();
 
 		// It gets a column elsewhere. The board shows it first, and only once.
@@ -307,7 +307,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 		await update({ columns: board });
 		expect(tasks()).toEqual(["/?task=CAM-32"]);
 
-		await send({ type: "tracker.deleted", trackerItemId: 32 });
+		await send({ type: "card.deleted", cardId: 32 });
 		expect(group()).toBeNull();
 		expect(list()).toHaveBeenCalledOnce();
 	});
@@ -344,7 +344,7 @@ describe("Unplaced on the workspace Board (#490)", () => {
 			}),
 		);
 		await update({ columns: board, connection: 2 });
-		await send({ type: "tracker.deleted", trackerItemId: 31 });
+		await send({ type: "card.deleted", cardId: 31 });
 		await act(async () => reply([loose(31, "Old idea"), loose(32, "Older")]));
 		expect(tasks()).toEqual(["/?task=CAM-32"]);
 	});

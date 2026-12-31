@@ -534,7 +534,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker realtime SSE", () => {
 		);
 	});
 
-	it("publishes tracker.updated on item PATCH", async () => {
+	it("publishes card.updated on item PATCH", async () => {
 		await insertLegacyTask(WORKSPACE_ID, mockCurrentUser, "Live update");
 
 		mockPublishEvent.mockClear();
@@ -546,11 +546,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker realtime SSE", () => {
 
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			WORKSPACE_ID,
-			expect.objectContaining({ type: "tracker.updated" }),
+			expect.objectContaining({ type: "card.updated" }),
 		);
 	});
 
-	it("publishes tracker.deleted on soft delete", async () => {
+	it("publishes card.deleted on soft delete", async () => {
 		await insertLegacyTask(WORKSPACE_ID, mockCurrentUser, "Delete me");
 		mockPublishEvent.mockClear();
 
@@ -562,7 +562,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker realtime SSE", () => {
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			WORKSPACE_ID,
 			expect.objectContaining({
-				type: "tracker.deleted",
+				type: "card.deleted",
 				payload: { key: "CA-1", parentId: null },
 			}),
 		);

@@ -27,28 +27,26 @@ describe("trackerEventKey", () => {
 				{ type: "card.updated", payload: { key: "TRK-5" } },
 				"TRK-5",
 				5,
-				null,
 			),
 		).toBe(true);
 		expect(
 			trackerEventKey(
 				{
-					type: "tracker.updated",
+					type: "card.updated",
 					payload: { key: "TRK-6" },
-					trackerItemId: 5,
+					cardId: 5,
 				},
 				"TRK-5",
 				5,
-				null,
 			),
 		).toBe(false);
 	});
 
-	it("falls back to the tracker item id for tracker-sourced items only", () => {
-		const event = { type: "tracker.updated", trackerItemId: 5 };
-		expect(trackerEventKey(event, "TRK-5", 5, null)).toBe(true);
-		expect(trackerEventKey(event, "TRK-5", 5, 1)).toBe(false);
-		expect(trackerEventKey({ type: "x" }, "TRK-5", 5, null)).toBe(false);
+	it("falls back to the unique card id", () => {
+		const event = { type: "card.updated", cardId: 5 };
+		expect(trackerEventKey(event, "TRK-5", 5)).toBe(true);
+		expect(trackerEventKey(event, "TRK-5", 6)).toBe(false);
+		expect(trackerEventKey({ type: "x" }, "TRK-5", 5)).toBe(false);
 	});
 });
 

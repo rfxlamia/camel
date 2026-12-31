@@ -229,13 +229,14 @@ describe("BoardContext focus SSE seams", () => {
 		mockGetBoard.mockClear();
 
 		const trackerEvent = {
-			type: "tracker.updated",
+			type: "card.updated",
 			actor: testActor,
-			trackerItemId: 77,
+			cardId: 77,
 		};
 		await emitSse(trackerEvent);
-		expect(cardHandler).not.toHaveBeenCalled();
-		expect(trackerHandler).toHaveBeenCalledWith(trackerEvent);
+		expect(cardHandler).toHaveBeenCalledTimes(1);
+		expect(cardHandler).toHaveBeenCalledWith(trackerEvent);
+		expect(trackerHandler).not.toHaveBeenCalled();
 
 		cardHandler.mockClear();
 		unsubscribeCard();
@@ -269,7 +270,7 @@ describe("BoardContext focus SSE seams", () => {
 		expect(mockGetBoard).toHaveBeenCalled();
 	});
 
-	it("tracker.deleted fans out to tracker subscribers", async () => {
+	it("tracker.project.deleted fans out to tracker subscribers", async () => {
 		const trackerHandler = vi.fn();
 
 		function Probe() {
@@ -284,9 +285,8 @@ describe("BoardContext focus SSE seams", () => {
 		await renderBoard(<Probe />);
 
 		const trackerEvent = {
-			type: "tracker.deleted",
+			type: "tracker.project.deleted",
 			actor: testActor,
-			trackerItemId: 77,
 		};
 		await emitSse(trackerEvent);
 		expect(trackerHandler).toHaveBeenCalledWith(trackerEvent);

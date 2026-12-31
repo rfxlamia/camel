@@ -632,7 +632,7 @@ describe("project filter while projects change elsewhere (#491)", () => {
 
 	it("ignores live events about other things", async () => {
 		await renderFiltered();
-		await send("tracker.updated");
+		await send("card.updated");
 		expect(listProjects()).toHaveBeenCalledTimes(1);
 	});
 
