@@ -13,6 +13,12 @@ const ownEntries = (ids: number[]) => sql`
 		(SELECT id, workspace_id FROM cards WHERE id = ANY(${ids}::int[]))
 	AND e.payload ?| array['cardTitle', 'title', 'previousTitle', 'issueUrl']`;
 
+/** These also hold a title, so the dry run counts them as `ownEntries`. */
+const epicReasons = (ids: number[]) => sql`
+	(e.card_id, e.workspace_id) IN
+		(SELECT id, workspace_id FROM cards WHERE id = ANY(${ids}::int[]))
+	AND e.event_type = 'tracker_epic_updated' AND e.payload ? 'reason'`;
+
 /** Board deletions since #557 name their card in the payload only. */
 const deletionEntries = (ids: number[]) => sql`
 	e.${inWorkspaces(ids)} AND e.card_id IS NULL AND e.event_type = 'delete'
@@ -98,6 +104,7 @@ export async function removeCopies(
 		sql`array['cardTitle', 'title', 'previousTitle', 'issueUrl']`,
 		ownEntries(ids),
 	).execute(trx);
+	await strip(sql`'reason'::text`, epicReasons(ids)).execute(trx);
 	await strip(sql`'cardTitle'::text`, deletionEntries(ids)).execute(trx);
 	await strip(sql`'predecessorTitle'::text`, predecessorEntries(ids)).execute(
 		trx,

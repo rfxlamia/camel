@@ -360,8 +360,13 @@ run("the text of a purged project", () => {
 		await applySchema(scratch.client);
 		await p.removed("trash");
 		await age();
+		// The Epic of the Phase deleted before the project has its own group.
+		await q(
+			"UPDATE cards SET deleted_at = now() - interval '31 days' WHERE item_type = 'epic' AND deleted_at IS NOT NULL",
+		);
 		await purge();
 		const before = await everything();
+		expect(holding(before, "Secret")).toEqual([]);
 		expect(await purge()).toMatchObject({ purged: 0, projectsPurged: 0 });
 		await applySchema(scratch.client);
 		expect(await everything()).toEqual(before);
