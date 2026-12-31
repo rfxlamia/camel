@@ -30,7 +30,7 @@ A Task in Trash, or in a deleted Phase, does not stop it, because it often canno
 
 ## Trash
 
-- The Epic of a Phase deleted more than 30 days ago is due for the purge at once. With `TRASH_PURGE=on` the next purge removes its title and the copied subtitle. The Phase keeps its own until #637.
+- The Epic of a Phase deleted more than 30 days ago is due for the purge at once. With `TRASH_PURGE=on` the next purge removes its title, completion reason and the copied subtitle. The Phase keeps its own until #637.
 - When an open Subtask in Trash belongs to a canceled Task of a Done Epic, reopen that Epic before restoring the Subtask.
 
 ## Before the deploy
