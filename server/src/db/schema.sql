@@ -2875,3 +2875,122 @@ SET board_visible = false,
       WHEN 'tracker_item_deleted' THEN 'delete'
     END
 WHERE event_type IN ('tracker_item_created', 'tracker_item_updated', 'tracker_item_deleted');
+
+-- Phases become Epics (#633): the Epic made from each Phase, with what an Epic
+-- has no field for. A Phase with a row here is never migrated again, so later
+-- edits of it do not reach the Epic. #637 removes the Phases.
+CREATE TABLE IF NOT EXISTS tracker_phase_epics (
+  phase_id            INTEGER PRIMARY KEY REFERENCES tracker_phases(id) ON DELETE CASCADE,
+  epic_id             INTEGER NOT NULL UNIQUE REFERENCES cards(id) ON DELETE CASCADE,
+  subtitle            TEXT NOT NULL DEFAULT '',
+  source_milestone_id INTEGER REFERENCES tracker_milestones(id) ON DELETE SET NULL,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- A purge (#559, #564) removes text for good, also this copy.
+CREATE OR REPLACE FUNCTION cards_purge_phase_subtitle() RETURNS trigger
+LANGUAGE plpgsql AS $cards_purge_phase_subtitle$
+BEGIN
+  UPDATE tracker_phase_epics SET subtitle = '' WHERE epic_id = NEW.id;
+  RETURN NULL;
+END $cards_purge_phase_subtitle$;
+DROP TRIGGER IF EXISTS cards_purge_phase_subtitle ON cards;
+CREATE TRIGGER cards_purge_phase_subtitle
+  AFTER UPDATE OF purged_at ON cards
+  FOR EACH ROW WHEN (NEW.item_type = 'epic' AND NEW.purged_at IS NOT NULL)
+  EXECUTE FUNCTION cards_purge_phase_subtitle();
+
+DO $phases_to_epics$
+DECLARE
+  conflicts TEXT;
+  phase RECORD;
+  new_key INTEGER;
+  new_epic INTEGER;
+  made INTEGER[] := '{}';
+  linked INTEGER;
+  kept INTEGER;
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM tracker_phases AS ph WHERE NOT EXISTS (
+      SELECT 1 FROM tracker_phase_epics AS m WHERE m.phase_id = ph.id)
+  ) THEN
+    RETURN;
+  END IF;
+
+  -- A live Task keeps the Epic somebody gave it, so stop instead of choosing.
+  -- One in Trash often cannot be edited: it is left as it is and counted below.
+  SELECT string_agg(COALESCE(w.name || ' #' || c.key_number, 'card ' || c.id),
+                    ', ' ORDER BY c.workspace_id, c.key_number, c.id)
+  INTO conflicts
+  FROM cards AS c
+  JOIN tracker_phases AS ph ON ph.id = c.phase_id
+  JOIN workspaces AS w ON w.id = c.workspace_id
+  WHERE c.deleted_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM tracker_phase_epics AS m WHERE m.phase_id = ph.id)
+    AND (c.project_id IS DISTINCT FROM ph.project_id
+         OR (c.epic_id IS NOT NULL AND NOT EXISTS (
+           SELECT 1 FROM tracker_phase_epics AS m WHERE m.epic_id = c.epic_id)));
+  IF conflicts IS NOT NULL THEN
+    RAISE EXCEPTION 'phase-epics: these Tasks have an Epic of their own, or a Phase of another project: %. Clear their Epic or Phase and run the migration again.',
+      conflicts;
+  END IF;
+
+  PERFORM set_config('camel.archived_write', 'on', true);
+  FOR phase IN
+    SELECT ph.*, pr.workspace_id, pr.purged_at,
+           COALESCE(ph.deleted_at, pr.deleted_at) AS gone_at,
+           -- Restoring a project brings back what has its group.
+           CASE
+             WHEN COALESCE(ph.deleted_at, pr.deleted_at) IS NULL THEN NULL
+             WHEN ph.deleted_at IS DISTINCT FROM pr.deleted_at
+                  AND ph.deleted_at IS NOT NULL THEN gen_random_uuid()
+             ELSE pr.delete_group
+           END AS gone_with
+    FROM tracker_phases AS ph
+    JOIN tracker_projects AS pr ON pr.id = ph.project_id
+    WHERE NOT EXISTS (SELECT 1 FROM tracker_phase_epics AS m WHERE m.phase_id = ph.id)
+    ORDER BY pr.workspace_id, ph.project_id, ph.position, ph.id
+  LOOP
+    UPDATE workspaces SET tracker_key_counter = tracker_key_counter + 1
+    WHERE id = phase.workspace_id RETURNING tracker_key_counter INTO new_key;
+    INSERT INTO cards (
+      item_type, workspace_id, project_id, key_number, title, status_id,
+      start_date, end_date, completed_on, completion_reason, position,
+      epic_position, created_at, updated_at, deleted_at, delete_group, purged_at
+    ) VALUES (
+      'epic', phase.workspace_id, phase.project_id, new_key, phase.name,
+      (SELECT st.id FROM tracker_vocabularies AS st
+       WHERE st.workspace_id = phase.workspace_id AND st.kind = 'status'
+         AND st.slot = CASE WHEN phase.completed_on IS NULL
+                            THEN 'backlog' ELSE 'done' END),
+      phase.start_date, phase.end_date, phase.completed_on,
+      CASE WHEN phase.completed_on IS NOT NULL THEN phase.completion_reason END,
+      0,
+      (SELECT COALESCE(max(e.epic_position), 0) + 1024 FROM cards AS e
+       WHERE e.project_id = phase.project_id AND e.item_type = 'epic'),
+      phase.created_at, phase.updated_at,
+      phase.gone_at, phase.gone_with, phase.purged_at
+    ) RETURNING id INTO new_epic;
+    INSERT INTO tracker_phase_epics (phase_id, epic_id, subtitle, source_milestone_id)
+    VALUES (phase.id, new_epic, phase.subtitle, phase.source_milestone_id);
+    made := made || new_epic;
+  END LOOP;
+
+  -- The trigger keeps open Tasks out of Done Epics and all Tasks out of deleted
+  -- ones, but these Tasks were in such Phases. Its other rules are met here.
+  ALTER TABLE cards DISABLE TRIGGER cards_check_epic;
+  UPDATE cards AS c SET epic_id = e.id
+  FROM tracker_phase_epics AS m JOIN cards AS e ON e.id = m.epic_id
+  WHERE m.epic_id = ANY(made) AND c.phase_id = m.phase_id
+    AND c.epic_id IS NULL AND c.project_id = e.project_id
+    AND (c.deleted_at IS NOT NULL OR e.deleted_at IS NULL);
+  GET DIAGNOSTICS linked = ROW_COUNT;
+  ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
+  PERFORM set_config('camel.archived_write', '', true);
+
+  SELECT count(*) INTO kept
+  FROM cards AS c JOIN tracker_phase_epics AS m ON m.phase_id = c.phase_id
+  WHERE m.epic_id = ANY(made) AND c.epic_id IS DISTINCT FROM m.epic_id;
+  RAISE NOTICE 'phase-epics: created % Epics, linked % Tasks, left % Tasks as they were',
+    cardinality(made), linked, kept;
+END $phases_to_epics$;

@@ -1,0 +1,62 @@
+# Phase to Epic migration (#633, increment 2)
+
+`make db-migrate` turns every row of `tracker_phases` into one Epic of the same project and puts its Tasks in that Epic. The code is the `phases_to_epics` block at the end of `server/src/db/schema.sql`. `tracker_phase_epics` keeps which Epic came from which Phase, plus the subtitle and the source milestone, which an Epic has no field for.
+
+**Deploy it together with increment 3.** Until then the app shows both the Phases and their Epics, and later Phase edits do not reach the Epics.
+
+## What it does
+
+- Copies the name, dates, order, completion date and reason. A completed Phase becomes a Done Epic, also with open Tasks. Any other Phase becomes a Planned Epic.
+- Changes only `epic_id` on Tasks. Phases, `phase_id` and baselines stay as they are until #637. No activity is recorded.
+- Puts the Epic of a deleted Phase in Trash. One that was deleted with its project comes back with that project.
+- Migrates each Phase once, so a later run changes nothing for it.
+
+## When it stops
+
+The whole migration rolls back when a live Task already has an Epic of its own, or has a Phase of another project. The message starts with `phase-epics:` and names each Task as `<workspace> #<key number>`. Clear the Epic or the Phase of those Tasks, then run it again.
+
+A Task in Trash with another Epic or project does not stop it, because it often cannot be edited. It keeps what it has. The `phase-epics:` notice counts the Tasks that were left as they were.
+
+## Limits until increment 3
+
+- A Task added to an already migrated Phase gets no Epic.
+- A new Phase that holds a Task with an Epic somebody chose stops the next run.
+- The mapped card may since have been converted, moved to another project or deleted. Code that reads the mapping must not assume an Epic of the Phase's project.
+
+## Before the deploy
+
+Take a backup and check that it can be read:
+
+```sh
+docker exec camel-db sh -c 'pg_dump -U $POSTGRES_USER -d $POSTGRES_DB -Fc' > camel-before-phase-epics.dump
+pg_restore --list camel-before-phase-epics.dump | head
+```
+
+## Recovery
+
+A failed run needs none: it is one transaction.
+
+After a successful run, prefer restoring the backup together with the previous release. That loses everything written since the backup.
+
+To keep newer work, stop the server and undo only the migration. This deletes the migrated Epics with their comments and activity, and takes every Task out of them, including Tasks somebody added later. Phases and `phase_id` were never changed. Release the previous version as well, or the next deploy migrates the Phases again. Key numbers of the deleted Epics are not used again.
+
+```sql
+BEGIN;
+SELECT set_config('camel.archived_write', 'on', true);
+UPDATE cards SET epic_id = NULL
+WHERE epic_id IN (SELECT epic_id FROM tracker_phase_epics);
+DELETE FROM cards
+WHERE item_type = 'epic' AND id IN (SELECT epic_id FROM tracker_phase_epics);
+-- Lists Epics that were converted to another type and therefore stay.
+SELECT c.id, c.key_number, c.item_type
+FROM tracker_phase_epics AS m JOIN cards AS c ON c.id = m.epic_id;
+DROP TABLE tracker_phase_epics;
+COMMIT;
+```
+
+`DROP TABLE` leaves the `cards_purge_phase_subtitle` trigger behind, which would fail on a purge, so drop it too:
+
+```sql
+DROP TRIGGER cards_purge_phase_subtitle ON cards;
+DROP FUNCTION cards_purge_phase_subtitle();
+```
