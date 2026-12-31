@@ -33,6 +33,7 @@ describe("recordActivity", () => {
 
 		expect(insertInto).toHaveBeenCalledWith("card_events");
 		expect(values).toHaveBeenCalledWith({
+			board_visible: true,
 			card_id: null,
 			from_column_id: null,
 			to_column_id: null,
@@ -41,6 +42,17 @@ describe("recordActivity", () => {
 			payload: "{}",
 			workspace_id: 7,
 		});
+	});
+
+	it("stores off-board visibility with the event", async () => {
+		const { exec, values } = insertExecutor();
+		await recordActivity(exec, actor, 7, "update", {
+			cardId: 5,
+			boardVisible: false,
+		});
+		expect(values).toHaveBeenCalledWith(
+			expect.objectContaining({ card_id: 5, board_visible: false }),
+		);
 	});
 
 	it("keeps provided ids, including 0, and serializes the payload", async () => {
