@@ -354,6 +354,10 @@ run("the text of a purged project", () => {
 
 	it("changes nothing in a second run, and the schema applies over it", async () => {
 		await secretProject();
+		// Turns the new Phases into Epics, so the later run has nothing to do.
+		// A Task cannot follow its Phase while it has an Epic of its own.
+		await q("UPDATE cards SET phase_id = NULL WHERE epic_id IS NOT NULL");
+		await applySchema(scratch.client);
 		await p.removed("trash");
 		await age();
 		await purge();
