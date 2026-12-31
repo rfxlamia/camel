@@ -2887,18 +2887,30 @@ CREATE TABLE IF NOT EXISTS tracker_phase_epics (
   created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- A purge (#559, #564) removes text for good, also this copy.
-CREATE OR REPLACE FUNCTION cards_purge_phase_subtitle() RETURNS trigger
-LANGUAGE plpgsql AS $cards_purge_phase_subtitle$
+-- A purge (#559, #564) of the card or of the Phase's project removes text for
+-- good, also this copy. The card may have been converted or moved since.
+CREATE OR REPLACE FUNCTION purge_phase_subtitle() RETURNS trigger
+LANGUAGE plpgsql AS $purge_phase_subtitle$
 BEGIN
-  UPDATE tracker_phase_epics SET subtitle = '' WHERE epic_id = NEW.id;
+  IF TG_TABLE_NAME = 'cards' THEN
+    UPDATE tracker_phase_epics SET subtitle = '' WHERE epic_id = NEW.id;
+  ELSE
+    UPDATE tracker_phase_epics AS m SET subtitle = ''
+    FROM tracker_phases AS ph
+    WHERE ph.id = m.phase_id AND ph.project_id = NEW.id;
+  END IF;
   RETURN NULL;
-END $cards_purge_phase_subtitle$;
-DROP TRIGGER IF EXISTS cards_purge_phase_subtitle ON cards;
-CREATE TRIGGER cards_purge_phase_subtitle
+END $purge_phase_subtitle$;
+DROP TRIGGER IF EXISTS purge_phase_subtitle ON cards;
+CREATE TRIGGER purge_phase_subtitle
   AFTER UPDATE OF purged_at ON cards
-  FOR EACH ROW WHEN (NEW.item_type = 'epic' AND NEW.purged_at IS NOT NULL)
-  EXECUTE FUNCTION cards_purge_phase_subtitle();
+  FOR EACH ROW WHEN (NEW.purged_at IS NOT NULL)
+  EXECUTE FUNCTION purge_phase_subtitle();
+DROP TRIGGER IF EXISTS purge_phase_subtitle ON tracker_projects;
+CREATE TRIGGER purge_phase_subtitle
+  AFTER UPDATE OF purged_at ON tracker_projects
+  FOR EACH ROW WHEN (NEW.purged_at IS NOT NULL)
+  EXECUTE FUNCTION purge_phase_subtitle();
 
 DO $phases_to_epics$
 DECLARE
@@ -2919,19 +2931,42 @@ BEGIN
 
   -- A live Task keeps the Epic somebody gave it, so stop instead of choosing.
   -- One in Trash often cannot be edited: it is left as it is and counted below.
+  -- So is a live one in a deleted Phase.
   SELECT string_agg(COALESCE(w.name || ' #' || c.key_number, 'card ' || c.id),
                     ', ' ORDER BY c.workspace_id, c.key_number, c.id)
   INTO conflicts
   FROM cards AS c
   JOIN tracker_phases AS ph ON ph.id = c.phase_id
   JOIN workspaces AS w ON w.id = c.workspace_id
-  WHERE c.deleted_at IS NULL
+  WHERE c.deleted_at IS NULL AND ph.deleted_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM tracker_phase_epics AS m WHERE m.phase_id = ph.id)
     AND (c.project_id IS DISTINCT FROM ph.project_id
          OR (c.epic_id IS NOT NULL AND NOT EXISTS (
            SELECT 1 FROM tracker_phase_epics AS m WHERE m.epic_id = c.epic_id)));
   IF conflicts IS NOT NULL THEN
     RAISE EXCEPTION 'phase-epics: these Tasks have an Epic of their own, or a Phase of another project: %. Clear their Epic or Phase and run the migration again.',
+      conflicts;
+  END IF;
+
+  -- An Epic cannot be Done in this state either, and restoring such a Subtask
+  -- from Trash is refused.
+  SELECT string_agg(COALESCE(w.name || ' #' || c.key_number, 'card ' || c.id),
+                    ', ' ORDER BY c.workspace_id, c.key_number, c.id)
+  INTO conflicts
+  FROM cards AS c
+  JOIN tracker_phases AS ph ON ph.id = c.phase_id
+  JOIN workspaces AS w ON w.id = c.workspace_id
+  JOIN tracker_vocabularies AS st ON st.id = c.status_id
+  WHERE c.deleted_at IS NULL AND ph.deleted_at IS NULL AND c.epic_id IS NULL
+    AND ph.completed_on IS NOT NULL AND st.category = 'canceled'
+    AND NOT EXISTS (SELECT 1 FROM tracker_phase_epics AS m WHERE m.phase_id = ph.id)
+    AND EXISTS (
+      SELECT 1 FROM cards AS sub
+      LEFT JOIN tracker_vocabularies AS sub_st ON sub_st.id = sub.status_id
+      WHERE sub.parent_id = c.id AND sub.deleted_at IS NULL
+        AND COALESCE(sub_st.category, '') NOT IN ('completed', 'canceled'));
+  IF conflicts IS NOT NULL THEN
+    RAISE EXCEPTION 'phase-epics: these canceled Tasks of a completed Phase have open Subtasks: %. Finish or cancel the Subtasks and run the migration again.',
       conflicts;
   END IF;
 
@@ -2983,7 +3018,16 @@ BEGIN
   FROM tracker_phase_epics AS m JOIN cards AS e ON e.id = m.epic_id
   WHERE m.epic_id = ANY(made) AND c.phase_id = m.phase_id
     AND c.epic_id IS NULL AND c.project_id = e.project_id
-    AND (c.deleted_at IS NOT NULL OR e.deleted_at IS NULL);
+    AND (c.deleted_at IS NOT NULL OR e.deleted_at IS NULL)
+    -- In Trash, the case refused above: without an Epic it can be restored.
+    AND NOT (c.deleted_at IS NOT NULL AND e.completed_on IS NOT NULL
+      AND EXISTS (SELECT 1 FROM tracker_vocabularies AS st
+                  WHERE st.id = c.status_id AND st.category = 'canceled')
+      AND EXISTS (
+        SELECT 1 FROM cards AS sub
+        LEFT JOIN tracker_vocabularies AS sub_st ON sub_st.id = sub.status_id
+        WHERE sub.parent_id = c.id
+          AND COALESCE(sub_st.category, '') NOT IN ('completed', 'canceled')));
   GET DIAGNOSTICS linked = ROW_COUNT;
   ALTER TABLE cards ENABLE TRIGGER cards_check_epic;
   PERFORM set_config('camel.archived_write', '', true);

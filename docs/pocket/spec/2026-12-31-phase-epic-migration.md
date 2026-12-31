@@ -15,11 +15,14 @@
 
 The whole migration rolls back when a live Task already has an Epic of its own, or has a Phase of another project. The message starts with `phase-epics:` and names each Task as `<workspace> #<key number>`. Clear the Epic or the Phase of those Tasks, then run it again.
 
-A Task in Trash with another Epic or project does not stop it, because it often cannot be edited. It keeps what it has. The `phase-epics:` notice counts the Tasks that were left as they were.
+It also stops when a completed Phase has a canceled Task with open Subtasks, because an Epic cannot be Done in that state. Finish or cancel those Subtasks first.
+
+A Task in Trash, or in a deleted Phase, does not stop it, because it often cannot be edited. It keeps what it has. The `phase-epics:` notice counts the Tasks that were left as they were.
 
 ## Limits until increment 3
 
 - A Task added to an already migrated Phase gets no Epic.
+- A Task moved from a migrated Phase to a new one keeps the Epic of the first.
 - A new Phase that holds a Task with an Epic somebody chose stops the next run.
 - The mapped card may since have been converted, moved to another project or deleted. Code that reads the mapping must not assume an Epic of the Phase's project.
 
@@ -51,12 +54,8 @@ WHERE item_type = 'epic' AND id IN (SELECT epic_id FROM tracker_phase_epics);
 SELECT c.id, c.key_number, c.item_type
 FROM tracker_phase_epics AS m JOIN cards AS c ON c.id = m.epic_id;
 DROP TABLE tracker_phase_epics;
+DROP TRIGGER purge_phase_subtitle ON cards;
+DROP TRIGGER purge_phase_subtitle ON tracker_projects;
+DROP FUNCTION purge_phase_subtitle();
 COMMIT;
-```
-
-`DROP TABLE` leaves the `cards_purge_phase_subtitle` trigger behind, which would fail on a purge, so drop it too:
-
-```sql
-DROP TRIGGER cards_purge_phase_subtitle ON cards;
-DROP FUNCTION cards_purge_phase_subtitle();
 ```

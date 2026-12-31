@@ -412,6 +412,79 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Phases become Epics", () => {
 		).rejects.toMatchObject({ constraint: "cards_epic_link" });
 	});
 
+	// A restore refuses open Subtasks below a canceled Task of a Done Epic, and
+	// in Trash the Epic cannot be reopened first.
+	it("does not put a canceled Task with open Subtasks in a Done Epic", async () => {
+		const p = await project("Canceled");
+		const ph = await phase(p, "Closed", { completed_on: "2026-02-01" });
+		const canceled = { status_id: status.canceled, phase_id: ph };
+		const live = await card({ ...canceled, project_id: p });
+		const liveKey = key;
+		const sub = await card({ item_type: "subtask", parent_id: live });
+		const trashed = await card({ ...canceled, project_id: p });
+		const trashedSub = await card({ item_type: "subtask", parent_id: trashed });
+		await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [trashedSub]);
+		await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [trashed]);
+
+		await expect(migrate()).rejects.toThrow(
+			new RegExp(`phase-epics: .*open Subtasks.*Acme Team #${liveKey}\\b`),
+		);
+		await q("UPDATE cards SET status_id = $1 WHERE id = $2", [
+			status.done,
+			sub,
+		]);
+		await migrate();
+		expect(await epicIdOf(live)).toBe((await epicOf(ph)).id);
+		expect(await epicIdOf(trashed)).toBeNull();
+	});
+
+	it("rolls back what it already wrote when a later Phase fails", async () => {
+		const p = await project("Half");
+		await phase(p, "Fine");
+		await phase(p, "Broken", { position: 2048 });
+		await q("ALTER TABLE cards ADD CHECK (title <> 'Broken')");
+		await expect(migrate()).rejects.toThrow();
+		expect(await q("SELECT * FROM tracker_phase_epics")).toHaveLength(0);
+		expect(await q("SELECT * FROM cards")).toHaveLength(0);
+	});
+
+	it("ignores a live Task with its own Epic in a trashed Phase", async () => {
+		const p = await project("Stale");
+		const own = await epic(p);
+		const ph = await phase(p, "Gone", { deleted_at: "2026-03-01T00:00:00Z" });
+		const task = await card({ project_id: p, phase_id: ph, epic_id: own });
+		await migrate();
+		expect(await epicIdOf(task)).toBe(own);
+	});
+
+	it("drops the subtitle with a purged project or a converted card", async () => {
+		const [from, to] = [await project("From"), await project("To")];
+		const moved = await phase(from, "Moved", { subtitle: "Private" });
+		const other = await phase(to, "Converted", { subtitle: "Private" });
+		await migrate();
+		const { id } = await epicOf(moved);
+		await q("UPDATE cards SET project_id = $1 WHERE id = $2", [to, id]);
+		await q(
+			"UPDATE tracker_projects SET deleted_at = now(), purged_at = now() WHERE id = $1",
+			[from],
+		);
+		expect((await epicOf(moved)).subtitle).toBe("");
+
+		const card2 = (await epicOf(other)).id;
+		await q("SELECT set_config('camel.convert_cards', $1, false)", [
+			String(card2),
+		]);
+		await q(
+			"UPDATE cards SET item_type = 'task', epic_position = NULL WHERE id = $1",
+			[card2],
+		);
+		await q(
+			"UPDATE cards SET deleted_at = now(), purged_at = now() WHERE id = $1",
+			[card2],
+		);
+		expect((await epicOf(other)).subtitle).toBe("");
+	});
+
 	it("drops the subtitle when the Epic is purged", async () => {
 		const p = await project("Purge");
 		const ph = await phase(p, "Phase", { subtitle: "Private" });
