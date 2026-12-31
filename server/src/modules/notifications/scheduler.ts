@@ -2,13 +2,14 @@ import { sql } from "kysely";
 import { db } from "../../db/kysely.js";
 import { notArchived } from "../../lib/archived-projects.js";
 import { logger } from "../../lib/logger.js";
+import { statusGroupExpression } from "../my-work/index.js";
 import { runEstimateReminders } from "./estimate-reminders.js";
 import { runSprintReminders } from "./sprint-reminders.js";
 
 export async function runDueDateReminders(): Promise<void> {
 	const rows = await db
 		.selectFrom("cards as c")
-		.innerJoin("columns as col", "col.id", "c.column_id")
+		.innerJoin("tracker_vocabularies as st", "st.id", "c.status_id")
 		.innerJoin("card_assignees as ca", "ca.card_id", "c.id")
 		.leftJoin("workspace_settings as ws", "ws.workspace_id", "c.workspace_id")
 		.select([
@@ -20,7 +21,7 @@ export async function runDueDateReminders(): Promise<void> {
 		.where("c.deleted_at", "is", null)
 		.where(notArchived)
 		.where("c.end_date", "is not", null)
-		.where("col.is_done", "=", false)
+		.where(sql<boolean>`${statusGroupExpression()} NOT IN (2, 3)`)
 		.where(
 			sql<boolean>`c.end_date = (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(ws.timezone, 'UTC'))::date`,
 		)
