@@ -184,6 +184,7 @@ describe.skipIf(!runIntegration)("chat column-less scope (integration)", () => {
 		const result = await makeTool().execute({ data_types: ["activity"] });
 		expect(result.ok).toBe(true);
 		expect(result.content).not.toContain("tracker_");
+		expect(result.content).not.toContain("update");
 		expect(result.content).toContain("create");
 	});
 

@@ -47,7 +47,6 @@ export type ConversionWrite = {
 /** What a written card needs announced; `joined` came onto the board. */
 export type Converted = {
 	id: number;
-	placed: boolean;
 	joined: boolean;
 	number: number | null;
 	/** Set for a new Subtask: an open list of its Task takes it in. */
@@ -205,7 +204,6 @@ export async function writeConversion(
 	for (const change of live) await record(trx, write, change);
 	return live.map((change) => ({
 		id: change.card.id,
-		placed: columnAfter(change) !== null,
 		joined: change.card.column_id === null && columnAfter(change) !== null,
 		number: change.card.key_number,
 		parentId: change.parentId,

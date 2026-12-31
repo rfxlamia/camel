@@ -240,7 +240,7 @@ run("deleting a project with its work", () => {
 		expect(sent.at(-1)).toMatchObject({ type: "tracker.project.deleted" });
 		expect(
 			sent.filter(({ type }) => type === "card.deleted").map((e) => e.cardId),
-		).toEqual([f.sub.id, f.board.id, f.finished.id]);
+		).toEqual([f.sub.id, f.board.id, f.loose.id, f.finished.id]);
 	});
 
 	it("marks the notifications of its cards and records who did it", async () => {

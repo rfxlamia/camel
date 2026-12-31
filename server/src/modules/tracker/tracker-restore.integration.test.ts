@@ -224,7 +224,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			});
 			expect(mockPublishEvent).toHaveBeenCalledWith(
 				h.fx.workspaceId,
-				expect.objectContaining({ type: "card.created" }),
+				expect.objectContaining({
+					type: "card.created",
+					cardId: loose.id,
+					payload: expect.objectContaining({ key: loose.key }),
+				}),
 			);
 		});
 
