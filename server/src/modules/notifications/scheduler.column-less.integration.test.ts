@@ -1,14 +1,6 @@
 // Integration describe requires a running PostgreSQL. Gated behind RUN_INTEGRATION=1.
 // Run: RUN_INTEGRATION=1 npm run test --workspace=server -- src/modules/notifications/scheduler.column-less.integration.test.ts
 //
-// PINS TODAY'S BEHAVIOR: runDueDateReminders inner-joins `columns`, so a
-// column-less (tracker-native / planned) item never produces a due-date
-// reminder. Planned items intentionally get no reminders until a product
-// decision changes it; if that decision is made, update this test deliberately.
-//
-// The exclusion comes from the inner join together with `col.is_done = false`
-// (a left join alone would still drop NULL columns via that predicate).
-//
 // Clock note: the reminder query runs on Postgres CURRENT_TIMESTAMP, which a JS
 // fake timer cannot move. Instead of faking the clock, the workspace timezone is
 // chosen so that it is currently local midnight (the hour the job matches on).
@@ -87,7 +79,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			await db.deleteFrom("users").where("id", "=", userId).execute();
 		});
 
-		it("pins inner-join behavior: only cards in a column get a reminder, Subtasks included, planned (column-less) items get none by design", async () => {
+		it("reminds open tasks and subtasks once regardless of column", async () => {
 			const { zone, today } = await localMidnightZone();
 			await db
 				.insertInto("workspace_settings")
@@ -111,7 +103,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 			const base = {
 				position: 1000,
 				workspace_id: workspaceId,
-				due_date: today,
+				end_date: today,
 				status_id: status.id,
 			};
 			const boardCard = await db
@@ -146,15 +138,61 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				})
 				.returning("id")
 				.executeTakeFirstOrThrow();
+			const doneColumn = await db
+				.insertInto("columns")
+				.values({
+					title: "Done",
+					is_done: true,
+					position: 2000,
+					workspace_id: workspaceId,
+				})
+				.returning("id")
+				.executeTakeFirstOrThrow();
+			const closed = await db
+				.selectFrom("tracker_vocabularies")
+				.select("id")
+				.where("workspace_id", "=", workspaceId)
+				.where("kind", "=", "status")
+				.where("slot", "in", ["done", "canceled"])
+				.execute();
+			expect(closed).toHaveLength(2);
+			const extra = await db
+				.insertInto("cards")
+				.values([
+					{
+						...base,
+						title: "Still open",
+						column_id: doneColumn.id,
+						key_number: 4,
+					},
+					{
+						...base,
+						title: "Unplaced subtask",
+						column_id: null,
+						key_number: 5,
+						item_type: "subtask",
+						parent_id: plannedItem.id,
+					},
+					...closed.map(({ id }, i) => ({
+						...base,
+						title: "Closed",
+						status_id: id,
+						column_id: column.id,
+						key_number: 6 + i,
+					})),
+				])
+				.returning(["id", "key_number"])
+				.execute();
 			await db
 				.insertInto("card_assignees")
-				.values([
-					{ card_id: boardCard.id, user_id: userId },
-					{ card_id: plannedItem.id, user_id: userId },
-					{ card_id: subtask.id, user_id: userId },
-				])
+				.values(
+					[boardCard, plannedItem, subtask, ...extra].map(({ id }) => ({
+						card_id: id,
+						user_id: userId,
+					})),
+				)
 				.execute();
-
+			await runDueDateReminders();
 			await runDueDateReminders();
 
 			const reminders = await db
@@ -166,7 +204,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				.execute();
 			expect(reminders.map((r) => r.card_id)).toEqual([
 				boardCard.id,
+				plannedItem.id,
 				subtask.id,
+				...extra
+					.filter((row) => row.key_number === 4 || row.key_number === 5)
+					.map((row) => row.id),
 			]);
 			await cleanupRows();
 		});

@@ -6,7 +6,7 @@
  * workspace timezone) — tests that depend on an actual reminder being
  * inserted are additionally skipped outside that hour, since Postgres's
  * CURRENT_TIMESTAMP can't be faked from the test process. Tests that assert
- * a reminder is correctly *excluded* (done column, wrong due date) don't
+ * a reminder is correctly *excluded* (completed status, wrong due date) don't
  * depend on the hour and always run.
  *
  * Run:
@@ -101,7 +101,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				.execute();
 		});
 
-		it("skips cards in done columns", async () => {
+		it("skips cards with completed status", async () => {
 			const today = await todayDateString();
 			const doneColumn = await db
 				.insertInto("columns")
@@ -120,7 +120,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					column_id: doneColumn.id,
 					position: 1000,
 					workspace_id: workspaceId,
-					due_date: today,
+					end_date: today,
 					status_id: await statusIdForSlot("done"),
 				})
 				.returning("id")
@@ -153,7 +153,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					column_id: column.id,
 					position: 1000,
 					workspace_id: workspaceId,
-					due_date: "2099-01-01",
+					end_date: "2099-01-01",
 					status_id: await statusIdForSlot("backlog"),
 				})
 				.returning("id")
@@ -193,7 +193,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 						column_id: column.id,
 						position: 1000,
 						workspace_id: workspaceId,
-						due_date: today,
+						end_date: today,
 						status_id: await statusIdForSlot("backlog"),
 					})
 					.returning("id")
