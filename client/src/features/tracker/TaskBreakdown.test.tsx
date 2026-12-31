@@ -100,8 +100,7 @@ describe("TaskBreakdown", () => {
 			["status", () => emitCard({ type: "card.moved", cardId: 11 })],
 			[
 				"people",
-				() =>
-					emitTracker({ type: "tracker.updated", payload: { key: "CA-11" } }),
+				() => emitTracker({ type: "card.updated", payload: { key: "CA-11" } }),
 			],
 			["deletion", () => emitCard({ type: "card.deleted", cardId: 11 })],
 			[

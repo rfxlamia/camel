@@ -145,7 +145,7 @@ export async function expectNoCardEvents(cardId: number): Promise<void> {
 	).toHaveLength(0);
 }
 
-/** Tracker activity lives in `card_events` (`tracker_item_*` types) after the merge. */
+/** Tracker activity lives in `card_events` (off-board events) after the merge. */
 export async function expectNoTrackerEvents(itemId: number): Promise<void> {
 	await expectNoCardEvents(itemId);
 }
@@ -165,7 +165,7 @@ export async function expectNoTrackerEventsInWorkspace(
 ): Promise<void> {
 	expect(
 		await query(
-			"SELECT id FROM card_events WHERE workspace_id = $1 AND event_type LIKE 'tracker_item_%'",
+			"SELECT id FROM card_events WHERE workspace_id = $1 AND NOT board_visible",
 			[workspaceId],
 		),
 	).toHaveLength(0);

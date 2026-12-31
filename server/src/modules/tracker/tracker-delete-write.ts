@@ -49,13 +49,10 @@ export async function removeCards(
 			await softDeleteCard(trx, { workspaceId, actor, cardId: card.id });
 		} else {
 			await markDeleted(trx, card.id);
-			await recordTrackerItemActivity(
-				trx,
-				actor,
-				workspaceId,
-				"tracker_item_deleted",
-				{ cardId: card.id, payload: { title: card.title } },
-			);
+			await recordTrackerItemActivity(trx, actor, workspaceId, "delete", {
+				cardId: card.id,
+				payload: { title: card.title },
+			});
 		}
 		removed.push({
 			id: card.id,

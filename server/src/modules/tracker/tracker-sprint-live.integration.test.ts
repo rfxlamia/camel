@@ -55,7 +55,7 @@ const DATES = { startDate: "2026-01-01", endDate: "2099-01-01" };
 type Event = {
 	type: string | string[];
 	cardId?: number;
-	trackerItemId?: number;
+
 	payload?: { key?: string };
 };
 
@@ -98,8 +98,6 @@ async function announces(
 		({ event }) =>
 			[expected.type].flat().includes(event.type as string) &&
 			(expected.cardId === undefined || event.cardId === expected.cardId) &&
-			(expected.trackerItemId === undefined ||
-				event.trackerItemId === expected.trackerItemId) &&
 			(expected.payload === undefined ||
 				event.payload?.key === expected.payload.key),
 	);
@@ -209,8 +207,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("live Task changes", () => {
 			kind: "an unplaced Task",
 			make: (title: string, n: number) => h.unplacedTask(title, 9100 + n),
 			named: (type: string, { id }: Item) => ({
-				type: `tracker.${type}`,
-				trackerItemId: id,
+				type: `card.${type}`,
+				cardId: id,
 			}),
 			path: ({ key }: Item) => `/work-items/${key}`,
 		},

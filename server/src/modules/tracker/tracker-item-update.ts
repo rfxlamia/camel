@@ -145,9 +145,9 @@ export async function updateTrackerItemHandler(req: Request, res: Response) {
 		reopened: [...reopened, ...result.mapped.reopened],
 	});
 	await publishEvent(workspaceId, {
-		type: "tracker.updated",
+		type: "card.updated",
 		actor,
-		trackerItemId: existing.id,
+		cardId: existing.id,
 	});
 	if (result.leftProject) {
 		await publishEvent(workspaceId, { type: "tracker.project.updated", actor });

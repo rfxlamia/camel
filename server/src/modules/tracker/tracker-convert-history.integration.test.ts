@@ -114,10 +114,9 @@ async function history(item: Ref, ids: number[]): Promise<Entry[]> {
 	});
 }
 
-const CREATED = { type: "tracker_item_created" };
-const UPDATED = { type: "tracker_item_updated" };
+const CREATED = { type: "create" };
 const moved = (from: string, to: string) => ({
-	...UPDATED,
+	type: "move",
 	move: { field: "status", from, to },
 });
 
@@ -148,7 +147,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 		it("stay List entries after the card joins the board", async () => {
 			const epic = await h.epic();
-			const ids = [await entry(epic, "tracker_item_updated")];
+			const ids = [await entry(epic, "update")];
 			const task = await h.unplacedTask();
 			const unplaced = [await entry(task, "create")];
 			await convert(epic, { to: "task" });
@@ -164,11 +163,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 		it("keep each era through two conversions", async () => {
 			const epic = await h.epic();
-			const listed = [await entry(epic, "tracker_item_updated")];
+			const listed = [await entry(epic, "update")];
 			await convert(epic, { to: "task" });
 			const placed = [await entry(epic, "create", { to: h.fx.columnId })];
 			await convert(epic, { to: "epic" });
-			const again = [await entry(epic, "tracker_item_updated")];
+			const again = [await entry(epic, "update")];
 			expect(await sources([...listed, ...placed, ...again])).toEqual([
 				"tracker",
 				"board",
@@ -179,7 +178,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			const { task, ids } = await boardTask("Round");
 			await convert(task, { to: "epic" });
-			const between = [await entry(task, "tracker_item_updated")];
+			const between = [await entry(task, "update")];
 			await convert(task, { to: "task" });
 			expect(await sources([...ids, ...between])).toEqual([
 				"board",
@@ -195,7 +194,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 		it("keep what they read after the card had left the board", async () => {
 			const { task, ids } = await boardTask();
 			await q("UPDATE cards SET column_id = NULL WHERE id = $1", [task.id]);
-			const listed = await entry(task, "tracker_item_updated");
+			const listed = await entry(task, "update");
 			expect(await sources([...ids, listed])).toEqual([
 				"board",
 				"board",

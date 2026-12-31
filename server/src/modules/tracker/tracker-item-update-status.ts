@@ -93,9 +93,9 @@ export async function updateTrackerItemStatusOnly(
 	if (!item) return res.status(404).json({ error: "Not found" });
 	await publishReopenedAncestors(workspaceId, actor, reopened);
 	await publishEvent(workspaceId, {
-		type: "tracker.updated",
+		type: "card.updated",
 		actor,
-		trackerItemId,
+		cardId: trackerItemId,
 	});
 	return res.json(item);
 }

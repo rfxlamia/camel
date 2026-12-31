@@ -23,8 +23,7 @@ function concerns(
 		| undefined;
 	if (payload?.parentId === taskId) return true;
 	return subtasks.some(
-		({ id, key }) =>
-			key === payload?.key || id === event.cardId || id === event.trackerItemId,
+		({ id, key }) => key === payload?.key || id === event.cardId,
 	);
 }
 

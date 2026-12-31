@@ -45,7 +45,7 @@ it("patches sidebar progress for a single-row edit or delete without reloading t
 		);
 		type Handler = (event: {
 			type: string;
-			trackerItemId?: number;
+			cardId?: number;
 			payload?: { key: string };
 		}) => void;
 		const [emitCard] = cards.mock.calls[0] as unknown as [Handler];
@@ -57,7 +57,7 @@ it("patches sidebar progress for a single-row edit or delete without reloading t
 				completed: 1,
 			}),
 		);
-		act(() => emitTracker({ type: "tracker.deleted", trackerItemId: task.id }));
+		act(() => emitTracker({ type: "card.deleted", cardId: task.id }));
 		expect(result.current[0]?.progress).toMatchObject({
 			total: 1,
 			completed: 1,

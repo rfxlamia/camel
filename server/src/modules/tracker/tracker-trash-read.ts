@@ -4,11 +4,7 @@ import type { DBExecutor } from "../../db/kysely.js";
 
 export const TRASH_DAYS = 30;
 
-export const DELETIONS = [
-	"delete",
-	"tracker_item_deleted",
-	"tracker_epic_deleted",
-];
+export const DELETIONS = ["delete", "tracker_epic_deleted"];
 
 /**
  * Cards deleted in the last 30 days, without those of an agent board, which

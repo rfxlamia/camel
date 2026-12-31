@@ -35,9 +35,6 @@ export type BoardEventType =
 	| "agent.tool.result"
 	| "agent.tool.failed"
 	| "ticket_intake.submit_result"
-	| "tracker.created"
-	| "tracker.updated"
-	| "tracker.deleted"
 	| "tracker.vocabulary.created"
 	| "tracker.project.created"
 	| "tracker.project.updated"
@@ -54,7 +51,6 @@ export type BoardEventType =
 type BoardEventFields = {
 	actor?: AuthUser;
 	cardId?: number;
-	trackerItemId?: number;
 	userId?: number;
 	workspaceId?: number;
 	workspaceName?: string;

@@ -58,7 +58,7 @@ export type EstimateItem = {
 	canManage: boolean;
 	/** Whom `canManage` and the estimate's `request` are about. */
 	viewerId: number;
-	parent: { id: number; keyNumber: number; onBoard: boolean } | null;
+	parent: { id: number; keyNumber: number } | null;
 };
 
 /**
@@ -96,7 +96,7 @@ export async function findEstimateItem(
 			? null
 			: await dbExec
 					.selectFrom("cards")
-					.select(["id", "key_number", "column_id"])
+					.select(["id", "key_number"])
 					.where("id", "=", row.parent_id)
 					.executeTakeFirstOrThrow();
 	const accessTo = await loadProjectAccess(dbExec, user.id, role, [projectId]);
@@ -113,7 +113,6 @@ export async function findEstimateItem(
 			parent: parent && {
 				id: parent.id,
 				keyNumber: parent.key_number!,
-				onBoard: parent.column_id !== null,
 			},
 		},
 	};

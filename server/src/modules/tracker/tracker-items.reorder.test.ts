@@ -192,7 +192,7 @@ describe("PATCH /tracker/items/:key/position", () => {
 		expect(move?.values).not.toHaveProperty("version");
 		expect(move?.values).not.toHaveProperty("updated_at");
 		const published = vi.mocked(publishEvent).mock.calls.at(-1)?.[1];
-		expect(published).toMatchObject({ type: "tracker.updated" });
+		expect(published).toMatchObject({ type: "card.updated" });
 		expect(published).not.toHaveProperty("payload");
 	});
 
@@ -218,7 +218,7 @@ describe("PATCH /tracker/items/:key/position", () => {
 		expect(vi.mocked(publishEvent)).toHaveBeenCalledWith(
 			7,
 			expect.objectContaining({
-				type: "tracker.updated",
+				type: "card.updated",
 				payload: { rebalanced: true },
 			}),
 		);

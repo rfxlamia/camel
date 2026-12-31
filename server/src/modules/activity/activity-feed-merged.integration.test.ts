@@ -77,11 +77,12 @@ async function insertEvent(
 	cardId: number | null,
 	payload: Record<string, unknown>,
 	columnId: number | null = null,
+	boardVisible = true,
 ): Promise<void> {
 	await pool.query(
 		`INSERT INTO card_events
-			(workspace_id, card_id, actor_id, event_type, payload, from_column_id, to_column_id)
-		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, $6)`,
+			(workspace_id, card_id, actor_id, event_type, payload, from_column_id, to_column_id, board_visible)
+		 VALUES ($1, $2, $3, $4, $5::jsonb, $6, $6, $7)`,
 		[
 			WORKSPACE_ID,
 			cardId,
@@ -89,6 +90,7 @@ async function insertEvent(
 			eventType,
 			JSON.stringify(payload),
 			columnId,
+			boardVisible,
 		],
 	);
 }
@@ -127,9 +129,9 @@ async function seedMerged() {
 	await insertEvent("create", boardCardId, { cardTitle: "Board card" });
 	await insertEvent("move", boardCardId, { cardTitle: "Board card" }, columnId);
 	// Shaped like the T7 copy output.
-	await insertEvent("tracker_item_created", columnLessId, { title: "T" });
-	await insertEvent("tracker_item_updated", columnLessId, {});
-	await insertEvent("tracker_item_deleted", columnLessId, { title: "T" });
+	await insertEvent("create", columnLessId, { title: "T" }, null, false);
+	await insertEvent("update", columnLessId, {}, null, false);
+	await insertEvent("delete", columnLessId, { title: "T" }, null, false);
 	await insertEvent("tracker_vocabulary_created", null, { name: "Status" });
 	await insertEvent("tracker_project_created", null, { title: "Roadmap" });
 	await insertEvent("tracker_phase_deleted", null, { title: "Phase 1" });
@@ -331,7 +333,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 
 			const entry = res.body.events.find(
 				(e: { eventType: string; source: string }) =>
-					e.eventType === "tracker_item_deleted" && e.source !== "tracker",
+					e.eventType === "delete" && e.source !== "tracker",
 			);
 			expect(entry?.source).toBe("board");
 		});

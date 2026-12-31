@@ -192,7 +192,7 @@ describe("TaskSubtasks", () => {
 		[
 			"a change of an unplaced Subtask",
 			() => emitTracker,
-			{ type: "tracker.updated", trackerItemId: 11 },
+			{ type: "card.updated", cardId: 11 },
 		],
 		[
 			"a deletion",

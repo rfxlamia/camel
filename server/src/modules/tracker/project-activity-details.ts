@@ -36,7 +36,7 @@ export function projectActivityDetails(type: string, payload: unknown) {
 		payload.name.trim()
 	)
 		return { sprintName: payload.name };
-	if (type !== "tracker_item_updated" && type !== "update") return {};
+	if (type !== "update") return {};
 	if (!("changed" in payload) || !Array.isArray(payload.changed)) return {};
 	const changed = payload.changed.filter(
 		(field): field is string => typeof field === "string" && fields.has(field),

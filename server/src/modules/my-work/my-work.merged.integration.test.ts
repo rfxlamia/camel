@@ -336,8 +336,8 @@ itRun("My Work on the merged table", () => {
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			WS,
 			expect.objectContaining({
-				type: "tracker.updated",
-				trackerItemId: ids.trackerId,
+				type: "card.updated",
+				cardId: ids.trackerId,
 			}),
 		);
 	});
@@ -428,7 +428,7 @@ itRun("My Work on the merged table", () => {
 		const published = () =>
 			mockPublishEvent.mock.calls.map(([, event]) => ({
 				type: event.type,
-				trackerItemId: event.trackerItemId,
+				cardId: event.cardId,
 			}));
 		const title = await request(app)
 			.patch(`${base}/ME-2`)
@@ -436,8 +436,8 @@ itRun("My Work on the merged table", () => {
 		expect(title.status).toBe(200);
 		expect(title.body).toMatchObject({ columnId: null });
 		expect(published()).toContainEqual({
-			type: "tracker.updated",
-			trackerItemId: ids.trackerId,
+			type: "card.updated",
+			cardId: ids.trackerId,
 		});
 		mockPublishEvent.mockClear();
 		const status = await request(app)
@@ -445,8 +445,8 @@ itRun("My Work on the merged table", () => {
 			.send({ statusId: ids.statusDone });
 		expect(status.status).toBe(200);
 		expect(published()).toContainEqual({
-			type: "tracker.updated",
-			trackerItemId: ids.trackerId,
+			type: "card.updated",
+			cardId: ids.trackerId,
 		});
 		mockPublishEvent.mockClear();
 		const created = await request(app)
@@ -473,8 +473,8 @@ itRun("My Work on the merged table", () => {
 		const removed = await request(app).delete(`${base}/ME-2`);
 		expect(removed.status).toBeLessThan(300);
 		expect(published()).toContainEqual({
-			type: "tracker.deleted",
-			trackerItemId: ids.trackerId,
+			type: "card.deleted",
+			cardId: ids.trackerId,
 		});
 	});
 });

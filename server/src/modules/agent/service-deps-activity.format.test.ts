@@ -25,7 +25,7 @@ describe("agent toActivityItem", () => {
 
 	it("falls back to payload.title for merged tracker events with no card", () => {
 		const item = toActivityItem({
-			event_type: "tracker_item_created",
+			event_type: "create",
 			payload: { title: "Roadmap item" },
 			created_at: at,
 			current_card_title: null,
@@ -36,7 +36,7 @@ describe("agent toActivityItem", () => {
 	it("never prints undefined or a non-string title when titles are missing", () => {
 		for (const payload of [null, {}, { cardTitle: 5 }, { title: {} }, "x"]) {
 			const item = toActivityItem({
-				event_type: "tracker_item_updated",
+				event_type: "update",
 				payload,
 				created_at: at,
 				current_card_title: null,

@@ -2863,3 +2863,15 @@ CREATE TRIGGER tracker_projects_check_archived
     AND OLD.deleted_at IS NULL AND NEW.deleted_at IS NULL
   )
   EXECUTE FUNCTION tracker_projects_check_archived();
+
+-- #664: snapshot Board feed visibility before merging the task verbs.
+-- Keep this after the legacy copy check, which compares the original names.
+ALTER TABLE card_events ADD COLUMN IF NOT EXISTS board_visible boolean NOT NULL DEFAULT true;
+UPDATE card_events
+SET board_visible = false,
+    event_type = CASE event_type
+      WHEN 'tracker_item_created' THEN 'create'
+      WHEN 'tracker_item_updated' THEN 'update'
+      WHEN 'tracker_item_deleted' THEN 'delete'
+    END
+WHERE event_type IN ('tracker_item_created', 'tracker_item_updated', 'tracker_item_deleted');

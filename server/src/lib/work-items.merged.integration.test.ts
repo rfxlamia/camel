@@ -475,19 +475,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			});
 			const planned = await insertCard(fx, 26, { columnId: null });
 			// Copied tracker events live in card_events (item and item-less).
-			await insertEvent(
-				planned,
-				"tracker_item_created",
-				"2026-01-10T00:00:00Z",
-				{
-					title: "item-26",
-				},
-			);
-			await insertEvent(
-				planned,
-				"tracker_item_updated",
-				"2026-01-11T00:00:00Z",
-			);
+			await insertEvent(planned, "create", "2026-01-10T00:00:00Z", {
+				title: "item-26",
+			});
+			await insertEvent(planned, "update", "2026-01-11T00:00:00Z");
 			await insertEvent(boardCard, "create", "2026-01-12T00:00:00Z", {
 				cardTitle: "item-1",
 			});
@@ -519,11 +510,11 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 			expect(events.map((e) => [e.source, e.eventType, e.title])).toEqual([
 				["tracker", "tracker_project_created", "Roadmap"],
 				// A deleted card keeps its entry, without the title (#555).
-				["board", "tracker_item_updated", null],
-				["board", "tracker_item_updated", "item-1"],
-				["board", "tracker_item_created", "item-1"],
-				["tracker", "tracker_item_updated", "item-26"],
-				["tracker", "tracker_item_created", "item-26"],
+				["board", "update", null],
+				["board", "move", "item-1"],
+				["board", "create", "item-1"],
+				["tracker", "update", "item-26"],
+				["tracker", "create", "item-26"],
 			]);
 			expect(new Set(events.map((e) => e.eventKey)).size).toBe(events.length);
 			expect(events[2].payload).toEqual({
@@ -535,23 +526,12 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("merged work item reads", () => {
 
 		it("Item events are read from card_events", async () => {
 			const planned = await insertCard(fx, 26, { columnId: null });
-			await insertEvent(
-				planned,
-				"tracker_item_created",
-				"2026-01-10T00:00:00Z",
-			);
-			await insertEvent(
-				planned,
-				"tracker_item_updated",
-				"2026-01-11T00:00:00Z",
-			);
+			await insertEvent(planned, "create", "2026-01-10T00:00:00Z");
+			await insertEvent(planned, "update", "2026-01-11T00:00:00Z");
 
 			const events = await getWorkItemEvents(db, WORKSPACE_ID, 26);
 
-			expect(events?.map((e) => e.eventType)).toEqual([
-				"tracker_item_updated",
-				"tracker_item_created",
-			]);
+			expect(events?.map((e) => e.eventType)).toEqual(["update", "create"]);
 			expect(events?.[0].trackerItemId).toBe(planned);
 			expect(await getWorkItemEvents(db, WORKSPACE_ID, 27)).toBeNull();
 		});

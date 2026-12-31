@@ -237,10 +237,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				version: 2,
 				column_id: null,
 			});
-			expect(await eventTypes(id)).toEqual([
-				"tracker_item_created",
-				"tracker_item_updated",
-			]);
+			expect(await eventTypes(id)).toEqual(["create", "update"]);
 
 			const stale = await request(app)
 				.patch(`${BASE}/tracker/items/CA-1`)
@@ -295,11 +292,8 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					[c],
 				);
 				expect(rows[0].column_id).toBeNull();
-				expect(await eventTypes(c)).toEqual([
-					"tracker_item_created",
-					"tracker_item_updated",
-				]);
-				expect(await eventTypes(a)).toEqual(["tracker_item_created"]);
+				expect(await eventTypes(c)).toEqual(["create", "update"]);
+				expect(await eventTypes(a)).toEqual(["create"]);
 			});
 
 			it("rebalances plan_position when neighbors are too close", async () => {
@@ -337,10 +331,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				);
 				expect(rows[0].deleted_at).not.toBeNull();
 				expect(rows[0].column_id).toBeNull();
-				expect(await eventTypes(b)).toEqual([
-					"tracker_item_created",
-					"tracker_item_deleted",
-				]);
+				expect(await eventTypes(b)).toEqual(["create", "delete"]);
 				const again = await request(app)
 					.delete(`${BASE}/tracker/items/CA-2`)
 					.send({ version: 1 });
@@ -399,10 +390,10 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					[id],
 				);
 				expect(events.map((e) => e.event_type)).toEqual([
-					"tracker_item_created",
-					"tracker_item_updated",
-					"tracker_item_updated",
-					"tracker_item_updated",
+					"create",
+					"update",
+					"update",
+					"update",
 				]);
 				expect(events[1].payload.changed).toEqual(["status"]);
 			});
@@ -507,7 +498,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				expect(after.assignees).toEqual([]);
 
 				const events = await pool.query(
-					"SELECT payload FROM card_events WHERE card_id = $1 AND event_type = 'tracker_item_updated' ORDER BY id",
+					"SELECT payload FROM card_events WHERE card_id = $1 AND event_type = 'update' ORDER BY id",
 					[id],
 				);
 				expect(events.rows.map((r) => r.payload.changed)).toEqual([
@@ -550,7 +541,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 					version: before.version,
 					column_id: null,
 				});
-				expect(await eventTypes(after.id)).toEqual(["tracker_item_created"]);
+				expect(await eventTypes(after.id)).toEqual(["create"]);
 			});
 		});
 	},

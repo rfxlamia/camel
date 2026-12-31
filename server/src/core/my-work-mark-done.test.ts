@@ -750,7 +750,7 @@ describe("My Work Mark done HTTP boundary", () => {
 		);
 	});
 
-	it("publishes tracker.updated for a successful Tracker command", async () => {
+	it("publishes card.updated for a successful Tracker command", async () => {
 		const markDone = vi.fn().mockResolvedValue({
 			kind: "ok",
 			source: "tracker",
@@ -772,7 +772,7 @@ describe("My Work Mark done HTTP boundary", () => {
 		expect(response.body).toEqual(trackerRouteItem);
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			7,
-			expect.objectContaining({ type: "tracker.updated", trackerItemId: 4 }),
+			expect.objectContaining({ type: "card.updated", cardId: 4 }),
 		);
 		expect(mockPublishEvent).not.toHaveBeenCalledWith(
 			expect.anything(),

@@ -5,7 +5,6 @@ import type { WorkItem } from "./trackerTypes";
 export type LiveItemEvent = {
 	type: string;
 	payload?: unknown;
-	trackerItemId?: number;
 	cardId?: number;
 };
 
@@ -22,17 +21,12 @@ export const MAX_LIVE_ITEM_FETCHES = 5;
  * Events that change one item, patched in place when the key resolves. The
  * server flags a reorder that respaced siblings with `payload.rebalanced`.
  */
-const PATCH_EVENTS = new Set([
-	"card.updated",
-	"card.moved",
-	"card.reordered",
-	"tracker.updated",
-]);
+const PATCH_EVENTS = new Set(["card.updated", "card.moved", "card.reordered"]);
 
 /** Events that always reload: new rows, structural changes, lost assignees. */
 const RELOAD_EVENTS = new Set([
 	"card.created",
-	"tracker.created",
+
 	"tracker.project.created",
 	"tracker.project.updated",
 	"tracker.project.deleted",
@@ -57,17 +51,16 @@ function payloadKey(event: LiveItemEvent): string | undefined {
 	return typeof key === "string" && key ? key : undefined;
 }
 
-/** The listed item an event names, by payload key or tracker item id. */
+/** The listed item an event names, by payload key or card id. */
 function resolveKey(
 	event: LiveItemEvent,
 	items: readonly WorkItem[],
 ): string | undefined {
 	const key = payloadKey(event);
 	if (key) return key;
-	const { trackerItemId } = event;
-	if (trackerItemId == null) return undefined;
-	return items.find((it) => it.columnId == null && it.id === trackerItemId)
-		?.key;
+	const { cardId } = event;
+	if (cardId == null) return undefined;
+	return items.find((it) => it.id === cardId)?.key;
 }
 
 /** Decides how a live event changes a list of work items. */
@@ -77,13 +70,10 @@ export function classifyLiveItemEvent(
 	deletedKeys: ReadonlySet<string>,
 ): LiveItemAction {
 	if (RELOAD_EVENTS.has(event.type)) return { kind: "reload" };
-	if (event.type === "card.deleted" || event.type === "tracker.deleted") {
+	if (event.type === "card.deleted") {
 		const key = resolveKey(event, items);
 		if (key) return { kind: "remove", key };
-		// A tracker delete for a row we never had changes nothing here.
-		return event.trackerItemId != null
-			? { kind: "ignore" }
-			: { kind: "reload" };
+		return { kind: "reload" };
 	}
 	if (!PATCH_EVENTS.has(event.type)) return { kind: "ignore" };
 	if (isRebalanced(event)) return { kind: "reload" };

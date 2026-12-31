@@ -107,7 +107,7 @@ describe("useTrackerListData live events", () => {
 		expect(mockApi.getWorkItem).not.toHaveBeenCalled();
 	});
 
-	it("patches a tracker.updated row by tracker item id", async () => {
+	it("patches a card.updated row by tracker item id", async () => {
 		mockApi.listWorkItems.mockResolvedValue([
 			item({ key: "CA-1", id: 9, columnId: null, title: "Old" }),
 		]);
@@ -116,7 +116,7 @@ describe("useTrackerListData live events", () => {
 		mockApi.getWorkItem.mockResolvedValue(
 			item({ key: "CA-1", id: 9, columnId: null, title: "New", version: 2 }),
 		);
-		await emit({ type: "tracker.updated", trackerItemId: 9 });
+		await emit({ type: "card.updated", cardId: 9 });
 		await waitFor(() =>
 			expect(hook.result.current.items[0]?.title).toBe("New"),
 		);

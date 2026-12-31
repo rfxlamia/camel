@@ -101,9 +101,9 @@ export async function reorderTrackerItemHandler(req: Request, res: Response) {
 	});
 	if (!item) return res.status(404).json({ error: "Not found" });
 	await publishEvent(workspaceId, {
-		type: "tracker.updated",
+		type: "card.updated",
 		actor,
-		trackerItemId: existing.id,
+		cardId: existing.id,
 		// A respaced bucket moved siblings too, so live lists must reload.
 		...(result.rebalanced ? { payload: { rebalanced: true } } : {}),
 	});

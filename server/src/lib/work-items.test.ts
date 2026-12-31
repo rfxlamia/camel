@@ -73,7 +73,7 @@ beforeEach(() => {
 	mockGetWorkItemEvents.mockResolvedValue([
 		{
 			id: 1,
-			eventType: "tracker_item_created",
+			eventType: "create",
 			trackerItemId: null,
 			title: "Board card",
 			payload: null,

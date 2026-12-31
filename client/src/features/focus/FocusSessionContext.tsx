@@ -62,14 +62,11 @@ export function FocusSessionProvider({ children }: { children: ReactNode }) {
 	const {
 		subscribeFocusEvents,
 		subscribeCardEvents: subscribeCardEventsFromBoard,
-		subscribeTrackerEvents: subscribeTrackerEventsFromBoard,
 		subscribeMembershipEvents: subscribeMembershipEventsFromBoard,
 	} = useBoard();
 
 	const subscribeCardEvents =
 		subscribeCardEventsFromBoard ?? (() => () => undefined);
-	const subscribeTrackerEvents =
-		subscribeTrackerEventsFromBoard ?? (() => () => undefined);
 	const subscribeMembershipEvents =
 		subscribeMembershipEventsFromBoard ?? (() => () => undefined);
 
@@ -195,15 +192,6 @@ export function FocusSessionProvider({ children }: { children: ReactNode }) {
 			void autoFinishFromGuard(TASK_MISSING_TOAST);
 		});
 	}, [autoFinishFromGuard, subscribeCardEvents]);
-
-	useEffect(() => {
-		return subscribeTrackerEvents((event) => {
-			const current = sessionRef.current;
-			if (current === null) return;
-			if (!deletionEventTargetsFocusedTask(current, event)) return;
-			void autoFinishFromGuard(TASK_MISSING_TOAST);
-		});
-	}, [autoFinishFromGuard, subscribeTrackerEvents]);
 
 	useEffect(() => {
 		if (activeWorkspaceId === null) return;

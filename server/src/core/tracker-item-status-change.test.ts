@@ -167,7 +167,7 @@ describe("applyTrackerItemStatusChange", () => {
 			trx,
 			actor,
 			7,
-			"tracker_item_updated",
+			"update",
 			expect.objectContaining({ cardId: 100 }),
 		);
 	});

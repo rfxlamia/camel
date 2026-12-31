@@ -46,11 +46,12 @@ function describeTrackerEvent(event: TrackerEvent): string {
 	}
 
 	switch (event.eventType) {
-		case "tracker_item_created":
+		case "create":
 			return "created this item";
-		case "tracker_item_deleted":
+		case "delete":
 			return "deleted this item";
-		case "tracker_item_updated": {
+		case "move":
+		case "update": {
 			const changed = Array.isArray(payload?.changed)
 				? payload.changed
 						.filter((f): f is string => typeof f === "string")

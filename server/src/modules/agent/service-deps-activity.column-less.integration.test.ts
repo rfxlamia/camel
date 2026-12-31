@@ -151,11 +151,18 @@ describe.skipIf(!runIntegration)(
 			const colLess = fixture.columnLessIds[0]!;
 			const ev = (type: string, cardId: number | null) =>
 				pool.query(
-					"INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload) VALUES ($1, $2, $3, $4, $5::jsonb)",
-					[WORKSPACE_ID, cardId, USER_ID, type, JSON.stringify({ title: "x" })],
+					"INSERT INTO card_events (workspace_id, card_id, actor_id, event_type, payload, board_visible) VALUES ($1, $2, $3, $4, $5::jsonb, $6)",
+					[
+						WORKSPACE_ID,
+						cardId,
+						USER_ID,
+						type,
+						JSON.stringify({ title: "x" }),
+						cardId !== colLess,
+					],
 				);
 			await ev("create", board);
-			await ev("tracker_item_updated", colLess);
+			await ev("update", colLess);
 			await ev("tracker_vocabulary_created", null);
 			await ev("tracker_project_created", null);
 

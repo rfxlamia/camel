@@ -223,13 +223,10 @@ async function moveTasks(
 		const changed = ["project", ...(row.phase_id === null ? [] : ["phase"])];
 		if (unplaced) {
 			position += POSITION_GAP;
-			await recordTrackerItemActivity(
-				trx,
-				actor,
-				workspaceId,
-				"tracker_item_updated",
-				{ cardId: row.id, payload: { title: row.title, changed } },
-			);
+			await recordTrackerItemActivity(trx, actor, workspaceId, "update", {
+				cardId: row.id,
+				payload: { title: row.title, changed },
+			});
 		} else {
 			await recordActivity(trx, actor, workspaceId, "update", {
 				cardId: row.id,

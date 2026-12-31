@@ -201,7 +201,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("a move of an Epic", () => {
 			[g.epic.id, "tracker_epic_updated"],
 			[g.board.id, "tracker_dependency_removed"],
 			[g.board.id, "update"],
-			[g.loose.id, "tracker_item_updated"],
+			[g.loose.id, "update"],
 			[g.finished.id, "update"],
 		]);
 		const eventOf = (id: number) => activity.findLast((e) => e.card_id === id);

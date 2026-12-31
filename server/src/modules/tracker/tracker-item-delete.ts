@@ -72,16 +72,10 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 			};
 		}
 
-		await recordTrackerItemActivity(
-			trx,
-			actor,
-			workspaceId,
-			"tracker_item_deleted",
-			{
-				cardId: row.id,
-				payload: { title: row.title },
-			},
-		);
+		await recordTrackerItemActivity(trx, actor, workspaceId, "delete", {
+			cardId: row.id,
+			payload: { title: row.title },
+		});
 
 		return { kind: "ok", parentId: row.parent_id };
 	});
@@ -98,9 +92,9 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 
 	const prefix = (await workspacePrefix(db, workspaceId))!;
 	await publishEvent(workspaceId, {
-		type: "tracker.deleted",
+		type: "card.deleted",
 		actor,
-		trackerItemId: existing.id,
+		cardId: existing.id,
 		// Lists do not hold a Subtask, but its Task's row counts it.
 		payload: {
 			key: formatKey(prefix, parsed.keyNumber),

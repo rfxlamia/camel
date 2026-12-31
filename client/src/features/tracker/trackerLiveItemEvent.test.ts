@@ -75,23 +75,15 @@ describe("classifyLiveItemEvent", () => {
 		}
 	});
 
-	it("resolves tracker.updated through the tracker row id", () => {
+	it("resolves card.updated through the unplaced item id", () => {
 		expect(
-			classifyLiveItemEvent(
-				{ type: "tracker.updated", trackerItemId: 42 },
-				items,
-				none,
-			),
+			classifyLiveItemEvent({ type: "card.updated", cardId: 42 }, items, none),
 		).toEqual({ kind: "patch", key: "CA-2" });
 	});
 
-	it("reloads tracker.updated when no tracker row matches", () => {
+	it("reloads card.updated when no item matches", () => {
 		expect(
-			classifyLiveItemEvent(
-				{ type: "tracker.updated", trackerItemId: 1 },
-				items,
-				none,
-			),
+			classifyLiveItemEvent({ type: "card.updated", cardId: 999 }, items, none),
 		).toEqual({ kind: "reload" });
 	});
 
@@ -121,7 +113,6 @@ describe("classifyLiveItemEvent", () => {
 	it("keeps structural events as a full reload", () => {
 		for (const type of [
 			"card.created",
-			"tracker.created",
 			"tracker.project.updated",
 			"tracker.phase.deleted",
 		]) {
@@ -137,8 +128,8 @@ describe("classifyLiveItemEvent", () => {
 			{ type: "card.moved", payload: { key: "CA-1", rebalanced: true } },
 			{ type: "card.moved", payload: { rebalanced: true } },
 			{
-				type: "tracker.updated",
-				trackerItemId: 42,
+				type: "card.updated",
+				cardId: 42,
 				payload: { rebalanced: true },
 			},
 		]) {
@@ -161,27 +152,13 @@ describe("classifyLiveItemEvent", () => {
 		).toEqual({ kind: "reload" });
 	});
 
-	it("reloads a tracker.deleted that names no item", () => {
+	it("removes card.deleted by id and reloads for an unknown item", () => {
 		expect(
-			classifyLiveItemEvent({ type: "tracker.deleted" }, items, none),
-		).toEqual({ kind: "reload" });
-	});
-
-	it("removes tracker.deleted by key or tracker id, else ignores it", () => {
-		expect(
-			classifyLiveItemEvent(
-				{ type: "tracker.deleted", trackerItemId: 42 },
-				items,
-				none,
-			),
+			classifyLiveItemEvent({ type: "card.deleted", cardId: 42 }, items, none),
 		).toEqual({ kind: "remove", key: "CA-2" });
 		expect(
-			classifyLiveItemEvent(
-				{ type: "tracker.deleted", trackerItemId: 7 },
-				items,
-				none,
-			),
-		).toEqual({ kind: "ignore" });
+			classifyLiveItemEvent({ type: "card.deleted", cardId: 7 }, items, none),
+		).toEqual({ kind: "reload" });
 	});
 
 	it("ignores unrelated events", () => {

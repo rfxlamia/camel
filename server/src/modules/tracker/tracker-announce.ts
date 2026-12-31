@@ -15,26 +15,16 @@ export async function announceChanged(
 	key: string,
 ) {
 	const prefix = key.slice(0, key.lastIndexOf("-"));
-	for (const { id, placed, joined, number, parentId, assigned } of changed) {
+	for (const { id, joined, number, parentId, assigned } of changed) {
 		const under = parentId === null ? {} : { parentId };
-		await publishEvent(
-			workspaceId,
-			placed
-				? {
-						// The key lets a client that once dropped the card take it back.
-						type: joined ? "card.created" : "card.updated",
-						actor,
-						cardId: id,
-						payload: { key: `${prefix}-${number}`, ...under },
-					}
-				: {
-						// A restored List item comes back to the List.
-						type: joined ? "tracker.created" : "tracker.updated",
-						actor,
-						trackerItemId: id,
-						payload: under,
-					},
-		);
+		// A restored key clears the live list's deletion marker.
+		await publishEvent(workspaceId, {
+			type: joined ? "card.created" : "card.updated",
+			actor,
+			cardId: id,
+			payload:
+				number === null ? under : { key: `${prefix}-${number}`, ...under },
+		});
 		if (!assigned) continue;
 		domainBus.emit(EVENTS.CARD_ASSIGNED, {
 			type: EVENTS.CARD_ASSIGNED,
@@ -65,9 +55,9 @@ export async function announceRemoved(
 					cardId: id,
 				})
 			: publishEvent(workspaceId, {
-					type: "tracker.deleted",
+					type: "card.deleted",
 					actor,
-					trackerItemId: id,
+					cardId: id,
 					payload: { key, parentId },
 				}));
 	}

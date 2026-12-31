@@ -16,9 +16,9 @@ async function publishOne(
 	}
 	if (!ancestor.placed) {
 		await publishEvent(workspaceId, {
-			type: "tracker.updated",
+			type: "card.updated",
 			actor,
-			trackerItemId: ancestor.id,
+			cardId: ancestor.id,
 		});
 		return;
 	}

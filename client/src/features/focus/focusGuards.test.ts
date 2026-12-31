@@ -84,51 +84,31 @@ describe("deletionEventTargetsFocusedTask", () => {
 		).toBe(false);
 	});
 
-	it("rejects card.deleted for tracker session even with colliding id", () => {
-		const session = makeTrackerSession({ taskId: 481 });
-		expect(
-			deletionEventTargetsFocusedTask(session, {
-				type: "card.deleted",
-				cardId: 481,
-			}),
-		).toBe(false);
-	});
-
-	it("matches tracker.deleted for tracker session with same trackerItemId", () => {
+	it("matches card.deleted for tracker session with same cardId", () => {
 		const session = makeTrackerSession();
 		expect(
 			deletionEventTargetsFocusedTask(session, {
-				type: "tracker.deleted",
-				trackerItemId: 77,
+				type: "card.deleted",
+				cardId: 77,
 			}),
 		).toBe(true);
 	});
 
-	it("rejects tracker.deleted when trackerItemId differs", () => {
+	it("rejects card.deleted when cardId differs", () => {
 		const session = makeTrackerSession();
 		expect(
 			deletionEventTargetsFocusedTask(session, {
-				type: "tracker.deleted",
-				trackerItemId: 99,
+				type: "card.deleted",
+				cardId: 99,
 			}),
 		).toBe(false);
 	});
 
-	it("rejects tracker.deleted for board session even with colliding id", () => {
-		const session = makeBoardSession();
-		expect(
-			deletionEventTargetsFocusedTask(session, {
-				type: "tracker.deleted",
-				trackerItemId: 481,
-			}),
-		).toBe(false);
-	});
-
-	it("rejects tracker.deleted when trackerItemId is undefined", () => {
+	it("rejects card.deleted when cardId is undefined", () => {
 		const session = makeTrackerSession();
 		expect(
 			deletionEventTargetsFocusedTask(session, {
-				type: "tracker.deleted",
+				type: "card.deleted",
 			}),
 		).toBe(false);
 	});
@@ -143,12 +123,12 @@ describe("deletionEventTargetsFocusedTask", () => {
 		).toBe(false);
 	});
 
-	it("ignores tracker.updated events", () => {
+	it("ignores card.updated events", () => {
 		const session = makeTrackerSession();
 		expect(
 			deletionEventTargetsFocusedTask(session, {
-				type: "tracker.updated",
-				trackerItemId: 77,
+				type: "card.updated",
+				cardId: 77,
 			}),
 		).toBe(false);
 	});

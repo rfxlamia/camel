@@ -176,7 +176,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("Task to Epic", () => {
 		expect(await eventTypes(task.id)).toContain("tracker_epic_updated");
 		expect(mockPublishEvent).toHaveBeenCalledWith(
 			h.fx.workspaceId,
-			expect.objectContaining({ type: "tracker.updated" }),
+			expect.objectContaining({ type: "card.updated" }),
 		);
 	});
 

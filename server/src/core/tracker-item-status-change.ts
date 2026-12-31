@@ -150,7 +150,7 @@ async function recordTrackerStatusActivity(
 		trx,
 		params.actor,
 		params.workspaceId,
-		"tracker_item_updated",
+		"update",
 		{
 			cardId: params.trackerItemId,
 			payload: { title: item.title, changed: ["status"] },

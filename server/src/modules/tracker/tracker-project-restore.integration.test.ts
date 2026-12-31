@@ -237,7 +237,7 @@ run("restoring a project", () => {
 		});
 		const types = mockPublishEvent.mock.calls.map(([, { type }]) => type);
 		expect(types[0]).toBe("tracker.project.restored");
-		expect(types.filter((type) => type === "card.created")).toHaveLength(4);
+		expect(types.filter((type) => type === "card.created")).toHaveLength(7);
 	});
 
 	it("does not take back the work that was kept", async () => {

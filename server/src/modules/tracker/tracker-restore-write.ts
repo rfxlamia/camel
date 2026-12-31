@@ -131,13 +131,10 @@ async function record(
 			details,
 		);
 	} else if (columnId === null) {
-		await recordTrackerItemActivity(
-			trx,
-			actor,
-			workspaceId,
-			"tracker_item_updated",
-			{ cardId: card.id, payload: { title: card.title, ...details } },
-		);
+		await recordTrackerItemActivity(trx, actor, workspaceId, "update", {
+			cardId: card.id,
+			payload: { title: card.title, ...details },
+		});
 	} else {
 		await recordActivity(trx, actor, workspaceId, "update", {
 			cardId: card.id,
@@ -167,7 +164,7 @@ export async function writeRestore(
 	const changed: Converted[] = [];
 	const positions = await restorePositions(trx, workspaceId, plan.restored);
 	for (const entry of plan.restored) {
-		const { card, assigneeId, columnId } = entry;
+		const { card, assigneeId } = entry;
 		await writeCard(trx, entry, positions);
 		const assigned =
 			assigneeId !== null && (await addCardAssignee(trx, card.id, assigneeId))
@@ -175,7 +172,6 @@ export async function writeRestore(
 				: undefined;
 		changed.push({
 			id: card.id,
-			placed: columnId !== null,
 			joined: true,
 			number: card.key_number,
 			parentId: entry.parentId,

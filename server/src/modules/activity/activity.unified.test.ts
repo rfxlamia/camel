@@ -39,7 +39,7 @@ describe("GET /activity/unified", () => {
 				eventKey: "board:1",
 				id: 1,
 				source: "board",
-				eventType: "tracker_item_updated",
+				eventType: "update",
 				title: "Card",
 				payload: null,
 				actor: null,

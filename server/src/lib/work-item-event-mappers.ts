@@ -44,13 +44,7 @@ export function toCardTrackerEvent(e: {
 }): WorkItemEvent {
 	const payload = e.payload as Record<string, unknown> | null;
 	const titleFromPayload = resolveEventTitle(payload);
-	const eventType = e.event_type.startsWith("tracker_")
-		? e.event_type
-		: e.event_type === "create"
-			? "tracker_item_created"
-			: e.event_type === "delete"
-				? "tracker_item_deleted"
-				: "tracker_item_updated";
+	const eventType = e.event_type;
 	return {
 		id: e.id,
 		eventType,

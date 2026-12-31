@@ -250,7 +250,7 @@ beforeEach(() => {
 		events: [
 			{
 				id: 1,
-				eventType: "tracker_item_created",
+				eventType: "create",
 				trackerItemId: 42,
 				title: "Workspace Rename",
 				actor: { username: "alice", displayName: "Alice" },
@@ -258,7 +258,7 @@ beforeEach(() => {
 			},
 			{
 				id: 2,
-				eventType: "tracker_item_updated",
+				eventType: "update",
 				trackerItemId: 42,
 				title: "Workspace Rename",
 				actor: { username: "alice", displayName: "Alice" },
@@ -267,7 +267,7 @@ beforeEach(() => {
 			},
 			{
 				id: 3,
-				eventType: "tracker_item_updated",
+				eventType: "update",
 				trackerItemId: 42,
 				title: null,
 				actor: { username: "alice", displayName: "Alice" },
@@ -423,14 +423,14 @@ describe("TaskDetail", () => {
 
 	it("keeps an unsaved title through a background refresh", async () => {
 		let sseHandler:
-			| ((e: { type: string; trackerItemId?: number }) => void)
+			| ((e: { type: string; cardId?: number }) => void)
 			| undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
 		});
 		mockUseBoard.mockReturnValue({
 			refreshTrackerList: vi.fn(),
-			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+			subscribeCardEvents: (cb: typeof sseHandler) => {
 				sseHandler = cb;
 				return () => {};
 			},
@@ -441,7 +441,7 @@ describe("TaskDetail", () => {
 			target: { value: "Half-typed draft" },
 		});
 		mockGetTrackerItem.mockResolvedValueOnce({ ...item, version: 5 });
-		sseHandler?.({ type: "tracker.updated", trackerItemId: 42 });
+		sseHandler?.({ type: "card.updated", cardId: 42 });
 		await waitFor(() => expect(mockGetTrackerItem).toHaveBeenCalledTimes(2));
 		expect(screen.getByDisplayValue("Half-typed draft")).toBeTruthy();
 	});
@@ -551,13 +551,9 @@ describe("TaskDetail", () => {
 		);
 	});
 
-	it("refetches item on tracker.updated SSE", async () => {
+	it("refetches item on card.updated SSE", async () => {
 		let sseHandler:
-			| ((e: {
-					type: string;
-					payload?: unknown;
-					trackerItemId?: number;
-			  }) => void)
+			| ((e: { type: string; payload?: unknown; cardId?: number }) => void)
 			| undefined;
 		mockGetTrackerItem.mockResolvedValueOnce(item).mockResolvedValueOnce({
 			...item,
@@ -569,21 +565,21 @@ describe("TaskDetail", () => {
 		});
 		mockUseBoard.mockReturnValue({
 			refreshTrackerList: vi.fn(),
-			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+			subscribeCardEvents: (cb: typeof sseHandler) => {
 				sseHandler = cb;
 				return () => {};
 			},
 		});
 		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
-		sseHandler?.({ type: "tracker.updated", trackerItemId: 42 });
+		sseHandler?.({ type: "card.updated", cardId: 42 });
 		await waitFor(() =>
 			expect(screen.getByDisplayValue("Live title")).toBeTruthy(),
 		);
 		expect(mockGetTrackerItem).toHaveBeenCalledTimes(2);
 	});
 
-	it("removes item from list context on tracker.deleted SSE", async () => {
+	it("removes item from list context on card.deleted SSE", async () => {
 		const refreshTrackerList = vi.fn();
 		let sseHandler:
 			| ((e: { type: string; payload?: unknown }) => void)
@@ -593,14 +589,14 @@ describe("TaskDetail", () => {
 		});
 		mockUseBoard.mockReturnValue({
 			refreshTrackerList,
-			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+			subscribeCardEvents: (cb: typeof sseHandler) => {
 				sseHandler = cb;
 				return () => {};
 			},
 		});
 		render(<Detail />);
 		await waitFor(() => screen.getByDisplayValue("Workspace Rename"));
-		sseHandler?.({ type: "tracker.deleted", payload: { key: "CK-42" } });
+		sseHandler?.({ type: "card.deleted", payload: { key: "CK-42" } });
 		await waitFor(() => expect(mockClose).toHaveBeenCalled());
 		expect(refreshTrackerList).toHaveBeenCalled();
 	});
@@ -712,14 +708,14 @@ describe("TaskDetail", () => {
 					}),
 			);
 		let sseHandler:
-			| ((e: { type: string; trackerItemId?: number }) => void)
+			| ((e: { type: string; cardId?: number }) => void)
 			| undefined;
 		mockUseWorkspace.mockReturnValue({
 			activeWorkspaceId: 7,
 		});
 		mockUseBoard.mockReturnValue({
 			refreshTrackerList: vi.fn(),
-			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+			subscribeCardEvents: (cb: typeof sseHandler) => {
 				sseHandler = cb;
 				return () => {};
 			},
@@ -731,8 +727,8 @@ describe("TaskDetail", () => {
 			return sseHandler;
 		});
 		act(() => {
-			handler({ type: "tracker.updated", trackerItemId: 42 });
-			handler({ type: "tracker.updated", trackerItemId: 42 });
+			handler({ type: "card.updated", cardId: 42 });
+			handler({ type: "card.updated", cardId: 42 });
 		});
 		expect(mockGetTrackerItem).toHaveBeenCalledTimes(3);
 		await act(async () => {
@@ -955,11 +951,11 @@ describe("TaskDetail write races (PR #242 review)", () => {
 			version: 2,
 		});
 		let sseHandler:
-			| ((e: { type: string; trackerItemId?: number }) => void)
+			| ((e: { type: string; cardId?: number }) => void)
 			| undefined;
 		mockUseBoard.mockReturnValue({
 			refreshTrackerList: vi.fn(),
-			subscribeTrackerEvents: (cb: typeof sseHandler) => {
+			subscribeCardEvents: (cb: typeof sseHandler) => {
 				sseHandler = cb;
 				return () => {};
 			},
@@ -969,7 +965,7 @@ describe("TaskDetail write races (PR #242 review)", () => {
 		await waitFor(() =>
 			expect(screen.getByRole("button", { name: /backlog/i })).toBeTruthy(),
 		);
-		act(() => sseHandler?.({ type: "tracker.updated", trackerItemId: 42 }));
+		act(() => sseHandler?.({ type: "card.updated", cardId: 42 }));
 		await waitFor(() => expect(mockGetTrackerItem).toHaveBeenCalledTimes(2));
 
 		fireEvent.click(screen.getByRole("button", { name: /backlog/i }));
@@ -1061,7 +1057,7 @@ describe("TaskDetail Epic (#475)", () => {
 			events: [
 				{
 					id: 1,
-					eventType: "tracker_item_updated",
+					eventType: "update",
 					trackerItemId: 42,
 					title: null,
 					actor: { username: "alice", displayName: "Alice" },
@@ -1339,7 +1335,7 @@ describe("TaskDetail sprint (#409)", () => {
 			[null, "No sprint"],
 		] as const) {
 			mockGetTrackerItem.mockResolvedValue({ ...subtask, sprintId });
-			act(() => emit({ type: "tracker.updated", trackerItemId: 7 }));
+			act(() => emit({ type: "card.updated", cardId: 7 }));
 			await screen.findByText(text);
 		}
 	});
@@ -1676,7 +1672,7 @@ describe("TaskDetail for a Subtask (#476)", () => {
 		[
 			"an unplaced parent's event",
 			() => emitTracker,
-			{ type: "tracker.updated", trackerItemId: 7 },
+			{ type: "card.updated", cardId: 7 },
 		],
 		[
 			"the parent's deletion",
@@ -1817,9 +1813,9 @@ describe("Estimate (#410)", () => {
 	});
 
 	it.each([
-		["tracker" as const, "tracker.updated", null],
+		["tracker" as const, "card.updated", null],
 		["board" as const, "card.updated", null],
-		["tracker" as const, "tracker.updated", { id: 2, key: "CK-2", title: "T" }],
+		["tracker" as const, "card.updated", { id: 2, key: "CK-2", title: "T" }],
 		["board" as const, "card.updated", { id: 2, key: "CK-2", title: "T" }],
 	])("shows someone's change of a %s item on %s (parent %o)", async (source, type, parent) => {
 		mockGetTrackerItem.mockResolvedValue({
@@ -1832,9 +1828,9 @@ describe("Estimate (#410)", () => {
 		await waitFor(() => expect(section()?.textContent).toContain("1h 30m"));
 		mockGetEstimate.mockResolvedValue(estimate(0));
 		act(() =>
-			(source === "board" ? onCard : onTracker)({
+			onCard({
 				type,
-				...(source === "board" ? { cardId: 42 } : { trackerItemId: 42 }),
+				cardId: 42,
 				payload: { key: "CK-42" },
 			}),
 		);
@@ -1896,7 +1892,7 @@ describe("Estimate (#410)", () => {
 	});
 
 	it.each([
-		"tracker_item_updated",
+		"update",
 		"update",
 	])("tells who changed whose estimate in the activity (%s)", async (eventType) => {
 		const event = (id: number, from: number | null, to: number | null) => ({

@@ -79,10 +79,7 @@ const setStatus = async (
 const move = (item: { id: number }, toColumnId: number, extra: object = {}) =>
 	h.post(`/cards/${item.id}/move`, { toColumnId, index: 0, ...extra });
 const published = () =>
-	mockPublishEvent.mock.calls.map(([, event]) => [
-		event.type,
-		event.cardId ?? event.trackerItemId,
-	]);
+	mockPublishEvent.mock.calls.map(([, event]) => [event.type, event.cardId]);
 
 const theTask = () => ({
 	id: parent.id,
@@ -306,7 +303,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("ancestor reopening", () => {
 			expect(await h.stored(loose.id)).toMatchObject({ column_id: null });
 			expect(await slotOf(loose.id)).toBe("in_progress");
 			expect(published()).toEqual([
-				["tracker.updated", loose.id],
+				["card.updated", loose.id],
 				["card.moved", sub.id],
 			]);
 		});

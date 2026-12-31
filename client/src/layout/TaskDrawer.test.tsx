@@ -338,7 +338,7 @@ it.each([
 		await question();
 	}
 	await act(async () =>
-		board.emit({ type: "tracker.deleted", payload: { key: "CK-1" } }),
+		board.emit({ type: "card.deleted", payload: { key: "CK-1" } }),
 	);
 	await waitFor(() => expect(at()).toBe(PLANNING));
 	expect(screen.queryByRole("dialog")).toBeNull();
@@ -530,7 +530,7 @@ describe("another workspace under the open drawer (#628)", () => {
 				held.then(() => ({ events: [] })),
 			);
 			await act(async () =>
-				board.emit({ type: "tracker.updated", payload: { key: "CK-1" } }),
+				board.emit({ type: "card.updated", payload: { key: "CK-1" } }),
 			);
 		} else {
 			apiMock.updateWorkItem.mockReturnValue(
@@ -555,7 +555,7 @@ describe("another workspace under the open drawer (#628)", () => {
 		await openFromPlanning();
 		apiMock.getWorkItem.mockRejectedValue(new Error("offline"));
 		await act(async () =>
-			board.emit({ type: "tracker.updated", payload: { key: "CK-1" } }),
+			board.emit({ type: "card.updated", payload: { key: "CK-1" } }),
 		);
 		expect(apiMock.getWorkItem).toHaveBeenCalledTimes(2);
 		await title("Task CK-1");

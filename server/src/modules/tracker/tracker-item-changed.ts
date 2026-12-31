@@ -1,5 +1,5 @@
 // Activity and live event of one change to an item that may or may not be on
-// the Board. The two kinds have their own activity types and event registries.
+// the Board. Board visibility is recorded at write time.
 import type { AuthUser } from "../../auth.js";
 import type { DBTransaction } from "../../db/kysely.js";
 import { recordActivity } from "../../lib/helpers.js";
@@ -20,26 +20,22 @@ export async function recordItemUpdate(
 		});
 		return;
 	}
-	await recordTrackerItemActivity(
-		trx,
-		actor,
-		workspaceId,
-		"tracker_item_updated",
-		{ cardId: card.id, payload: { title: card.title, ...payload } },
-	);
+	await recordTrackerItemActivity(trx, actor, workspaceId, "update", {
+		cardId: card.id,
+		payload: { title: card.title, ...payload },
+	});
 }
 
 /** Call after the change is committed. */
 export async function publishItemUpdate(
 	workspaceId: number,
 	actor: AuthUser,
-	item: { id: number; onBoard: boolean },
+	cardId: number,
 	payload: { key: string; rebalanced?: boolean },
 ): Promise<void> {
 	await publishEvent(workspaceId, {
-		...(item.onBoard
-			? { type: "card.updated", cardId: item.id }
-			: { type: "tracker.updated", trackerItemId: item.id }),
+		type: "card.updated",
+		cardId,
 		actor,
 		payload,
 	});

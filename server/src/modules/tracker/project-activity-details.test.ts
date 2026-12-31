@@ -10,10 +10,7 @@ it("only includes the sprint name for sprint events", () => {
 		{},
 	);
 });
-it.each([
-	"update",
-	"tracker_item_updated",
-])("limits %s to known field names", (type) => {
+it.each(["update"])("limits %s to known field names", (type) => {
 	expect(
 		projectActivityDetails(type, {
 			changed: ["status", null, "private", "assignees"],

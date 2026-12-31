@@ -157,7 +157,7 @@ export function registerMutationScenarios(): void {
 		);
 		expect(trackerEvents).toEqual([
 			{
-				event_type: "tracker_item_updated",
+				event_type: "update",
 				card_id: fixtures.orbitTracker.id,
 				actor_id: ALICE_ID,
 			},

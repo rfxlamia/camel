@@ -261,7 +261,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 					removed(g.item, g.last),
 					{
 						card_id: g.item.id,
-						event_type: kind === "board" ? "update" : "tracker_item_updated",
+						event_type: "update",
 						actor_id,
 						payload: expect.objectContaining({
 							changed: ["project", "phase", "epic"],

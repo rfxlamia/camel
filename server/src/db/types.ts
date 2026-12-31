@@ -108,6 +108,7 @@ export interface CardAssignees {
 }
 
 export interface CardEvents {
+	board_visible: Generated<boolean>;
 	actor_id: number | null;
 	card_id: number | null;
 	created_at: Generated<Timestamp>;

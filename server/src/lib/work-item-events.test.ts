@@ -17,7 +17,7 @@ describe("toCardTrackerEvent", () => {
 		});
 
 		expect(event).toMatchObject({
-			eventType: "tracker_item_updated",
+			eventType: "move",
 			title: "Ship it",
 			payload: {
 				field: "status",
@@ -28,7 +28,7 @@ describe("toCardTrackerEvent", () => {
 		});
 	});
 
-	it("maps card create events to tracker_item_created", () => {
+	it("maps card create events to create", () => {
 		const event = toCardTrackerEvent({
 			id: 10,
 			event_type: "create",
@@ -42,7 +42,7 @@ describe("toCardTrackerEvent", () => {
 			to_column_title: null,
 		});
 
-		expect(event.eventType).toBe("tracker_item_created");
+		expect(event.eventType).toBe("create");
 	});
 
 	it("passes tracker_* event types through unchanged", () => {
@@ -77,9 +77,9 @@ describe("toCardTrackerEvent", () => {
 		};
 		expect(
 			toCardTrackerEvent({ ...base, event_type: "delete" }).eventType,
-		).toBe("tracker_item_deleted");
+		).toBe("delete");
 		expect(
 			toCardTrackerEvent({ ...base, event_type: "update" }).eventType,
-		).toBe("tracker_item_updated");
+		).toBe("update");
 	});
 });

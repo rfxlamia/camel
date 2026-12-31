@@ -423,7 +423,7 @@ describe("FocusPage", () => {
 		expect(screen.getByTestId("focus-duration")).toBe(timerBefore);
 	});
 
-	it("Given a tracker-sourced page showing task T with title Old title, When tracker.updated arrives, Then tracker.updated refreshes title", async () => {
+	it("Given a tracker-sourced page showing task T with title Old title, When card.updated arrives, Then card.updated refreshes title", async () => {
 		setupSessionMocks({
 			session: makeSession({
 				columnId: null,
@@ -458,10 +458,11 @@ describe("FocusPage", () => {
 		const timerBefore = screen.getByTestId("focus-duration");
 
 		await act(async () => {
-			for (const handler of trackerEventHandlers) {
+			for (const handler of cardEventHandlers) {
 				handler({
-					type: "tracker.updated",
-					trackerItemId: 77,
+					type: "card.updated",
+					actor: { id: 1, username: "alice", displayName: "Alice" },
+					cardId: 77,
 				});
 			}
 		});
