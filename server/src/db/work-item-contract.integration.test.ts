@@ -5,7 +5,7 @@
 // `cards` with one key per workspace, and drops the legacy tracker tables only
 // when every legacy row was migrated to an existing card.
 import "dotenv/config";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { applySchema } from "./migrate.js";
 import { pool } from "./pool.js";
 import {
@@ -406,8 +406,8 @@ describe.skipIf(!runIntegration)("work-item single-table contract", () => {
 
 	describe("on a merged database with legacy tables", () => {
 		const scratches: ScratchSchema[] = [];
-		afterAll(async () => {
-			for (const scratch of scratches) await scratch.drop();
+		afterEach(async () => {
+			for (const scratch of scratches.splice(0)) await scratch.drop();
 		});
 
 		async function mergedDatabase(): Promise<{
@@ -537,6 +537,49 @@ describe.skipIf(!runIntegration)("work-item single-table contract", () => {
 			expect(await legacyTablesPresent(scratch)).toEqual(
 				[...LEGACY_TABLES].sort(),
 			);
+		});
+
+		it("renames task history once after verifying the legacy copies", async () => {
+			const { scratch, seed } = await mergedDatabase();
+			const cardId = await insertCard(scratch, seed, 41);
+			const events = [
+				ev(true, "tracker_item_created", T1, { title: "First" }),
+				ev(true, "tracker_item_updated", T1, { changed: ["title"] }),
+				ev(true, "tracker_item_updated", T1, { changed: ["title"] }),
+				ev(false, "tracker_item_deleted", T1),
+				ev(false, "tracker_project_created", T1),
+			];
+			await createLegacyTables(scratch, seed, {
+				migratedToId: cardId,
+				copyEvents: true,
+				events,
+				copies: [...events, ev(true, "move", T1, { cardTitle: "First" })],
+			});
+			const read = async () =>
+				(
+					await scratch.client.query(
+						"SELECT * FROM card_events WHERE workspace_id = $1 ORDER BY id",
+						[seed.workspaceId],
+					)
+				).rows;
+			const verbs = [
+				"create",
+				"update",
+				"update",
+				"delete",
+				"tracker_project_created",
+				"move",
+			];
+			const expected = (await read()).map((row, index) => ({
+				...row,
+				event_type: verbs[index],
+				board_visible: index >= 4,
+			}));
+			expect(expected).toHaveLength(verbs.length);
+			for (let pass = 0; pass < 2; pass++) {
+				await applySchema(scratch.client);
+				expect(await read()).toEqual(expected);
+			}
 		});
 
 		it("drops when duplicates are each copied, released ids were remapped and later events exist", async () => {
