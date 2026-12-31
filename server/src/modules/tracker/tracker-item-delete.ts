@@ -72,16 +72,10 @@ export async function deleteTrackerItemHandler(req: Request, res: Response) {
 			};
 		}
 
-		await recordTrackerItemActivity(
-			trx,
-			actor,
-			workspaceId,
-			"tracker_item_deleted",
-			{
-				cardId: row.id,
-				payload: { title: row.title },
-			},
-		);
+		await recordTrackerItemActivity(trx, actor, workspaceId, "delete", {
+			cardId: row.id,
+			payload: { title: row.title },
+		});
 
 		return { kind: "ok", parentId: row.parent_id };
 	});

@@ -208,25 +208,25 @@ async function setup(): Promise<void> {
 	});
 	const subtaskEventId = await insertEvent({
 		cardId: subtaskId,
-		type: "tracker_item_updated",
+		type: "update",
 		payload: {},
 		at: "2026-06-04T00:00:00Z",
 	});
 	const taskEventId = await insertEvent({
 		cardId: taskId,
-		type: "tracker_item_updated",
+		type: "update",
 		payload: {},
 		at: "2026-06-03T00:00:00Z",
 	});
 	const deletedCardEventId = await insertEvent({
 		cardId: deletedCardId,
-		type: "tracker_item_updated",
+		type: "update",
 		payload: { cardTitle: "Retired" },
 		at: "2026-06-02T00:00:00Z",
 	});
 	const buriedEventId = await insertEvent({
 		cardId: buriedId,
-		type: "tracker_item_updated",
+		type: "update",
 		payload: {},
 		at: "2026-06-01T00:00:00Z",
 	});
@@ -247,7 +247,7 @@ async function setup(): Promise<void> {
 	const newerExcluded = [
 		await insertEvent({
 			cardId: otherTaskId,
-			type: "tracker_item_updated",
+			type: "update",
 			payload: {},
 			at: "2026-07-01T00:00:00Z",
 		}),
@@ -258,7 +258,7 @@ async function setup(): Promise<void> {
 		}),
 		await insertEvent({
 			cardId: otherSubtaskId,
-			type: "tracker_item_updated",
+			type: "update",
 			payload: {},
 			at: "2026-07-03T00:00:00Z",
 		}),
@@ -318,7 +318,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)(
 				),
 			).toEqual({
 				id: seed.taskEventId,
-				type: "tracker_item_updated",
+				type: "update",
 				cardId: seed.taskId,
 				cardTitle: "Ship",
 				fromColumn: null,

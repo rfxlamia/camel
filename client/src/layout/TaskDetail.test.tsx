@@ -250,7 +250,7 @@ beforeEach(() => {
 		events: [
 			{
 				id: 1,
-				eventType: "tracker_item_created",
+				eventType: "create",
 				trackerItemId: 42,
 				title: "Workspace Rename",
 				actor: { username: "alice", displayName: "Alice" },
@@ -258,7 +258,7 @@ beforeEach(() => {
 			},
 			{
 				id: 2,
-				eventType: "tracker_item_updated",
+				eventType: "update",
 				trackerItemId: 42,
 				title: "Workspace Rename",
 				actor: { username: "alice", displayName: "Alice" },
@@ -267,7 +267,7 @@ beforeEach(() => {
 			},
 			{
 				id: 3,
-				eventType: "tracker_item_updated",
+				eventType: "update",
 				trackerItemId: 42,
 				title: null,
 				actor: { username: "alice", displayName: "Alice" },
@@ -1061,7 +1061,7 @@ describe("TaskDetail Epic (#475)", () => {
 			events: [
 				{
 					id: 1,
-					eventType: "tracker_item_updated",
+					eventType: "update",
 					trackerItemId: 42,
 					title: null,
 					actor: { username: "alice", displayName: "Alice" },
@@ -1896,7 +1896,7 @@ describe("Estimate (#410)", () => {
 	});
 
 	it.each([
-		"tracker_item_updated",
+		"update",
 		"update",
 	])("tells who changed whose estimate in the activity (%s)", async (eventType) => {
 		const event = (id: number, from: number | null, to: number | null) => ({

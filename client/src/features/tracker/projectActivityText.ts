@@ -3,9 +3,7 @@ import type { ProjectActivityEvent } from "./projectActivityApi";
 const actions = new Map(
 	Object.entries({
 		create: "created",
-		tracker_item_created: "created",
 		delete: "deleted",
-		tracker_item_deleted: "deleted",
 		move: "moved",
 		comment_added: "commented on",
 		attachment_added: "added an image to",
@@ -51,7 +49,6 @@ export function activityTarget(event: ProjectActivityEvent) {
 	if (event.sprintName) return event.sprintName;
 	if (
 		event.cardId !== null ||
-		event.type.startsWith("tracker_item_") ||
 		[
 			"create",
 			"update",
@@ -68,7 +65,7 @@ export function activityTarget(event: ProjectActivityEvent) {
 
 export function projectActivityText(event: ProjectActivityEvent) {
 	const { type, changed, fromColumn, toColumn } = event;
-	if (type === "update" || type === "tracker_item_updated") {
+	if (type === "update") {
 		if (changed?.includes("restore")) return "restored";
 		return changed?.length
 			? `changed the ${list.format(changed.map((field) => labels.get(field) ?? field))} of`

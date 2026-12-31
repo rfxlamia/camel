@@ -20,13 +20,10 @@ export async function recordItemUpdate(
 		});
 		return;
 	}
-	await recordTrackerItemActivity(
-		trx,
-		actor,
-		workspaceId,
-		"tracker_item_updated",
-		{ cardId: card.id, payload: { title: card.title, ...payload } },
-	);
+	await recordTrackerItemActivity(trx, actor, workspaceId, "update", {
+		cardId: card.id,
+		payload: { title: card.title, ...payload },
+	});
 }
 
 /** Call after the change is committed. */

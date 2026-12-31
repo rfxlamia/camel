@@ -207,10 +207,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION).each(KINDS)(
 
 		it.each([
 			["the record of a removed link", "tracker_dependency_removed"],
-			[
-				"the record of the move, after every write",
-				kind === "board" ? "update" : "tracker_item_updated",
-			],
+			["the record of the move, after every write", "update"],
 		])("changes nothing when %s fails", async (_name, eventType) => {
 			const { task, sub } = await group(kind);
 			const label = await fill(task);

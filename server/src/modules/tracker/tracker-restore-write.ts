@@ -131,13 +131,10 @@ async function record(
 			details,
 		);
 	} else if (columnId === null) {
-		await recordTrackerItemActivity(
-			trx,
-			actor,
-			workspaceId,
-			"tracker_item_updated",
-			{ cardId: card.id, payload: { title: card.title, ...details } },
-		);
+		await recordTrackerItemActivity(trx, actor, workspaceId, "update", {
+			cardId: card.id,
+			payload: { title: card.title, ...details },
+		});
 	} else {
 		await recordActivity(trx, actor, workspaceId, "update", {
 			cardId: card.id,

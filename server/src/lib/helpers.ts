@@ -181,6 +181,7 @@ export async function recordActivity(
 		| "github_repo_disconnected",
 	opts: {
 		cardId?: number | null;
+		boardVisible?: boolean;
 		fromColumnId?: number | null;
 		toColumnId?: number | null;
 		payload?: Record<string, unknown>;
@@ -190,6 +191,7 @@ export async function recordActivity(
 		.insertInto("card_events")
 		.values({
 			card_id: opts.cardId ?? null,
+			board_visible: opts.boardVisible ?? true,
 			from_column_id: opts.fromColumnId ?? null,
 			to_column_id: opts.toColumnId ?? null,
 			actor_id: actor.id,

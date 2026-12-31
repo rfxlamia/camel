@@ -50,7 +50,7 @@ export async function insertLegacyTask(
 				needsUsername: false,
 			},
 			workspaceId,
-			"tracker_item_created",
+			"create",
 			{ cardId: id, payload: { title, key: `CA-${keyNumber}` } },
 		);
 		return id;

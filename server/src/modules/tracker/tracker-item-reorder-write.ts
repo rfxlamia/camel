@@ -152,15 +152,9 @@ export async function reorderInTransaction(
 		.set({ plan_position: position })
 		.where("id", "=", locked.id)
 		.execute();
-	await recordTrackerItemActivity(
-		trx,
-		input.actor,
-		workspaceId,
-		"tracker_item_updated",
-		{
-			cardId: locked.id,
-			payload: { title: locked.title, changed: ["position"] },
-		},
-	);
+	await recordTrackerItemActivity(trx, input.actor, workspaceId, "update", {
+		cardId: locked.id,
+		payload: { title: locked.title, changed: ["position"] },
+	});
 	return { kind: "ok", rebalanced };
 }

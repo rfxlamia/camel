@@ -105,7 +105,7 @@ async function seed() {
 		[live, "Kept live"],
 	] as const) {
 		await entry(id, "update", { cardTitle: title });
-		await entry(id, "tracker_item_updated", { title, previousTitle: title });
+		await entry(id, "update", { title, previousTitle: title });
 		await entry(id, "checklist_item_added", { itemId: 1, title });
 		await entry(id, "linear_ticket_created", {
 			title,

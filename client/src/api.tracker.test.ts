@@ -263,7 +263,7 @@ describe("tracker item API methods", () => {
 	it("getProjectActivity GETs /tracker/projects/:projectId/activity", async () => {
 		const event = {
 			id: 1,
-			type: "tracker_item_updated",
+			type: "update",
 			cardId: 4,
 			cardTitle: "Ship",
 			actor: { username: "ada", displayName: "Ada" },
@@ -287,7 +287,7 @@ describe("tracker item API methods", () => {
 	it("getTrackerChangelog GETs /tracker/items/:key/events", async () => {
 		const event = {
 			id: 1,
-			eventType: "tracker_item_created",
+			eventType: "create",
 			trackerItemId: 10,
 			title: "Fix realtime",
 			actor: { username: "testuser", displayName: "Test User" },
@@ -311,7 +311,7 @@ describe("tracker item API methods", () => {
 	it("getWorkItemChangelog GETs /work-items/:key/events", async () => {
 		const event = {
 			id: 2,
-			eventType: "tracker_item_updated",
+			eventType: "update",
 			trackerItemId: 10,
 			title: "Board card",
 			actor: null,

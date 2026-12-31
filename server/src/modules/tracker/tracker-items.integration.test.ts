@@ -331,7 +331,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("tracker items CRUD", () => {
 			createdAt: expect.any(String),
 		});
 		const updated = res.body.events.find(
-			(e: { eventType: string }) => e.eventType === "tracker_item_updated",
+			(e: { eventType: string }) => e.eventType === "update",
 		);
 		expect(updated?.payload).toMatchObject({
 			changed: expect.arrayContaining(["title"]),

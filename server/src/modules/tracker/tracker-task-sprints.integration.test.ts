@@ -172,7 +172,7 @@ describe.skipIf(!process.env.RUN_INTEGRATION)("planning a Task", () => {
 			]),
 		).toEqual(
 			["Sprint 1", "Sprint 2", null].map((name) => [
-				task.columnId == null ? "tracker_item_updated" : "update",
+				"update",
 				PLAIN.id,
 				["sprint"],
 				name,

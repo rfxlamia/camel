@@ -171,7 +171,7 @@ async function resolvePlacement(
 
 /**
  * One guarded UPDATE on the column-less cards row (version + updated_at always
- * advance), then junction sync and a single `tracker_item_updated` event.
+ * advance), then junction sync and a single `update` event.
  * `runWithAncestors` has already locked the workspace.
  */
 export async function writeTrackerUpdate(
@@ -213,22 +213,16 @@ export async function writeTrackerUpdate(
 	if (parsed.hasLabelIds && parsed.labelIds !== undefined) {
 		await syncTrackerItemLabels(trx, existing.id, parsed.labelIds);
 	}
-	await recordTrackerItemActivity(
-		trx,
-		input.actor,
-		workspaceId,
-		"tracker_item_updated",
-		{
-			cardId: existing.id,
-			payload: {
-				title:
-					typeof parsed.setFields.title === "string"
-						? parsed.setFields.title
-						: existing.title,
-				changed: changedFields(parsed, setFields),
-			},
+	await recordTrackerItemActivity(trx, input.actor, workspaceId, "update", {
+		cardId: existing.id,
+		payload: {
+			title:
+				typeof parsed.setFields.title === "string"
+					? parsed.setFields.title
+					: existing.title,
+			changed: changedFields(parsed, setFields),
 		},
-	);
+	});
 	// Placed Subtasks of this Task may have a column the new project lacks.
 	const mapped =
 		placement.moves.length === 0

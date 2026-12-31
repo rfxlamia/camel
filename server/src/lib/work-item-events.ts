@@ -204,7 +204,7 @@ export async function getUnifiedWorkspaceActivity(
 		LEFT JOIN columns fc ON fc.id = e.from_column_id
 		LEFT JOIN columns tc ON tc.id = e.to_column_id
 		WHERE e.workspace_id = ${workspaceId}
-			AND (e.card_id IS NOT NULL OR e.event_type LIKE 'tracker\\_%' ESCAPE '\\')
+			AND (e.card_id IS NOT NULL OR NOT e.board_visible OR e.event_type LIKE 'tracker\\_%' ESCAPE '\\')
 		ORDER BY e.created_at DESC, e.id DESC
 		LIMIT ${limit}
 	`.execute(db);

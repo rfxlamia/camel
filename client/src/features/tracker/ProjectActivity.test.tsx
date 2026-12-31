@@ -16,7 +16,7 @@ vi.mock("../../api", async () =>
 
 const ship = {
 	id: 1,
-	type: "tracker_item_updated",
+	type: "update",
 	cardId: 4,
 	cardTitle: "Ship",
 	actor: { username: "ada", displayName: "Ada" },
@@ -52,7 +52,7 @@ describe("ProjectActivity", () => {
 		expect(rows[0]?.textContent).not.toContain("Ship");
 		expect(rows[1]?.textContent).toContain("Ada");
 		expect(rows[1]?.textContent).toContain("Ship");
-		expect(rows[1]?.textContent).not.toContain("tracker_item_updated");
+		expect(rows[1]?.textContent).toContain("updated Ship");
 		expect(
 			screen.getByRole("region", { name: "Activity" }).textContent,
 		).not.toMatch(/health|rollup|burndown|baseline/i);
@@ -93,7 +93,7 @@ describe("ProjectActivity", () => {
 	it("keeps redacted or unavailable tasks unlinked and hides unknown event codes", async () => {
 		apiMock.getProjectActivity.mockResolvedValue({
 			events: [
-				{ ...ship, cardTitle: null, type: "tracker_item_deleted" },
+				{ ...ship, cardTitle: null, type: "delete" },
 				{ ...ship, id: 2, cardId: 7, type: "new_event_code" },
 			],
 		});
