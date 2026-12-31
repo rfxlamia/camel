@@ -238,6 +238,10 @@ run("an archived project (#564)", () => {
 
 	it("loses only what was deleted before, and passes a second migration", async () => {
 		const f = await p.fullProject({ own: true });
+		// Turns the new Phases into Epics, so the later run has nothing to do.
+		// A Task cannot follow its Phase while it has an Epic of its own.
+		await q("UPDATE cards SET phase_id = NULL WHERE epic_id IS NOT NULL");
+		await applySchema(scratch.client);
 		await q("UPDATE cards SET deleted_at = now() WHERE id = $1", [f.sub.id]);
 		await trash(f.board.id);
 		await attach(folder.storage, f.board.id);

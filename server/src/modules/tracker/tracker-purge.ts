@@ -86,7 +86,12 @@ async function removeContent(trx: DBTransaction, ids: number[]): Promise<void> {
 		.execute();
 	await trx
 		.updateTable("cards")
-		.set({ title: PURGED_TITLE, description: "", purged_at: sql`now()` })
+		.set({
+			title: PURGED_TITLE,
+			description: "",
+			completion_reason: null,
+			purged_at: sql`now()`,
+		})
 		.where("id", "in", ids)
 		.execute();
 	// After `purged_at` is set, which the database checks the change against.

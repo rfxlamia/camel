@@ -230,6 +230,33 @@ run("copies of a purged card", () => {
 		).toEqual(key);
 	});
 
+	it("keeps no reason of a completed Epic", async () => {
+		const epics = `/tracker/projects/${h.project}/epics`;
+		const epic = (await h.post(epics, { title: "Launch" })).body;
+		const task = await card("Open");
+		await q("UPDATE cards SET project_id = $2, epic_id = $3 WHERE id = $1", [
+			task,
+			h.project,
+			epic.id,
+		]);
+		const done = await h.patch(`/tracker/epics/${epic.id}`, {
+			version: epic.version,
+			state: "done",
+			reason: "Secret reason",
+		});
+		expect(done.status).toBe(200);
+		const held = async () =>
+			JSON.stringify([await copies(), await q("SELECT * FROM cards")]);
+		expect((await held()).split("Secret reason")).toHaveLength(3);
+		await q("UPDATE cards SET epic_id = NULL WHERE id = $1", [task]);
+		await trash(epic.id);
+		// Another entry of the card may have a reason that is not its text.
+		await entry(epic.id, "update", { reason: "sync" });
+		expect((await purgeTrash()).purged).toBe(1);
+		expect(await held()).not.toContain("Secret");
+		expect(await held()).toContain('"reason":"sync"');
+	});
+
 	it("shows the same title of old deletion entries as before", async () => {
 		const gone = await card("Twin");
 		const back = await card("Twin");
